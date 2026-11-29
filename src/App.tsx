@@ -454,7 +454,7 @@ export default function App() {
           </AnimatePresence>
 
         <div id="frame" className="relative w-full sm:max-w-[393px] h-[100dvh] sm:h-[min(100vh,852px)] bg-[var(--bg)] overflow-hidden flex flex-col shadow-2xl sm:rounded-[52px] sm:border-[11px] sm:border-[#1c1c1e]">
-        <Topbar haptic={h} syncStatus={syncStatus} strictMode={settings.strictOfflineMode} t={t} />
+        <Topbar haptic={h} syncStatus={syncStatus} lastSynced={lastSynced ?? settings.lastSync} strictMode={settings.strictOfflineMode} t={t} />
 
         {/* Main Content */}
         <div className="absolute inset-0 overflow-y-auto px-6 pt-[calc(64px+env(safe-area-inset-top))] pb-[calc(128px+env(safe-area-inset-bottom))] scrollbar-hide overscroll-y-none">

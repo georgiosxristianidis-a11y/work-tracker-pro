@@ -130,6 +130,7 @@ const dictRUS: Record<string, string> = {
   'offline': 'офлайн',
   'online': 'онлайн',
   'syncing': 'синхронизация',
+  'synced': 'синхр.',
   'Go Back': 'Назад',
   'Time is money!': 'Время — деньги!',
   "Let's go!": 'Вперед к делу!',
@@ -388,6 +389,7 @@ const dictGR: Record<string, string> = {
   'Wake in Supabase': 'Αφύπνιση στο Supabase',
   'Fullscreen': 'Πλήρης οθόνη',
   'Dribbble Mockup': 'Προβολή παρουσίασης',
+  'synced': 'συγχρ.',
 };
 
 export function useTranslation(language: string) {

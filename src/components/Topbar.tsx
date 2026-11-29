@@ -21,11 +21,12 @@ const Clock = () => {
 interface TopbarProps {
   haptic: (amount: number) => void;
   syncStatus: string;
+  lastSynced?: string | null;
   strictMode?: boolean;
   t: (key: string) => string;
 }
 
-export function Topbar({ haptic, syncStatus, strictMode, t }: TopbarProps) {
+export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: TopbarProps) {
   const screen = useAppStore(s => s.screen);
   const setScreen = useAppStore(s => s.setScreen);
   const privacyMode = useAppStore(s => s.settings.privacyMode);
@@ -103,7 +104,12 @@ export function Topbar({ haptic, syncStatus, strictMode, t }: TopbarProps) {
           ) : (
             <div className="w-1.5 h-1.5 rounded-full bg-[var(--green)]" />
           )}
-          <span className="lowercase text-micro font-bold tracking-wider">{strictMode ? t('offline') : isOnline ? (syncStatus === 'syncing' ? t('syncing') : t('online')) : t('offline')}</span>
+          <span className="flex flex-col min-w-0">
+            <span className="lowercase text-micro font-bold tracking-wider">{strictMode ? t('offline') : isOnline ? (syncStatus === 'syncing' ? t('syncing') : t('online')) : t('offline')}</span>
+            {lastSynced && (
+              <span className="text-micro font-semibold text-[var(--t3)] tabular-nums whitespace-nowrap">{t('synced')} {lastSynced}</span>
+            )}
+          </span>
         </div>
       </div>
     </div>

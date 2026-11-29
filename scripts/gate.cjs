@@ -1,11 +1,15 @@
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { execSync } = require('child_process');
 
 const projectRoot = path.resolve(__dirname, '..');
 const HEX_EXEMPT_FILES = new Set(['Logo.tsx', 'BrandedQRCode.tsx']); // Brand mark & QR scan contrast require fixed colors
 const MAX_CORE_COMPONENT_HEX = 5; // Strict ceiling for core Work Tracker Pro UI
 const MAX_LAB_COMPONENT_HEX = 35; // Isolated quarantine ceiling for experimental financial-dashboard/
+const MAX_INDEX_JS_GZIP_KB = 95; // Entry bundle gzip ceiling with Supabase (~87.8 KB baseline)
+const MAX_INDEX_NO_SUPABASE_GZIP_KB = 43; // Entry bundle gzip ceiling in CI without .env (~36.0 KB baseline)
+const MAX_VENDOR_REACT_GZIP_KB = 68; // React + Zustand vendor chunk gzip ceiling (~62.4 KB baseline)
 
 function countComponentHex(dir, skipDirName = null) {
   let total = 0;
@@ -334,6 +338,24 @@ function checkSqlRls(rootDir = projectRoot) {
   return { ok: true, findings: [] };
 }
 
+function checkBundleBudget(assetsDir = path.join(projectRoot, 'dist/assets')) {
+  if (!fs.existsSync(assetsDir)) return { ok: false, message: `Bundle budget gate failed: missing ${assetsDir}` };
+  const jsFiles = fs.readdirSync(assetsDir).filter(f => f.endsWith('.js'));
+  const measureChunk = (prefix, getMaxKb) => {
+    const file = jsFiles.find(f => f.startsWith(`${prefix}-`));
+    if (!file) return { ok: false, kb: 0, maxKb: 0, message: `Bundle budget gate failed: missing ${prefix}-*.js chunk` };
+    const raw = fs.readFileSync(path.join(assetsDir, file));
+    const maxKb = getMaxKb(raw);
+    const kb = Number((zlib.gzipSync(raw).length / 1024).toFixed(1));
+    return kb <= maxKb ? { ok: true, kb, maxKb } : { ok: false, kb, maxKb, message: `Bundle gzip budget exceeded for ${file}: ${kb}KB > ${maxKb}KB` };
+  };
+  const idx = measureChunk('index', raw => raw.includes('signInAnonymously') ? MAX_INDEX_JS_GZIP_KB : MAX_INDEX_NO_SUPABASE_GZIP_KB);
+  if (!idx.ok) return idx;
+  const react = measureChunk('vendor-react', () => MAX_VENDOR_REACT_GZIP_KB);
+  if (!react.ok) return react;
+  return { ok: true, indexKb: idx.kb, indexMaxKb: idx.maxKb, vendorReactKb: react.kb };
+}
+
 function main() {
   // 1. TypeScript Check
   const tscPath = path.join(projectRoot, 'node_modules/typescript/lib/tsc.js');
@@ -391,6 +413,13 @@ function main() {
     process.exit(1);
   }
 
+  // 6b. Critical Bundle Gzip Budget Check
+  const bundleRes = checkBundleBudget();
+  if (!bundleRes.ok) {
+    console.error(`[GATE] FAIL: ${bundleRes.message}`);
+    process.exit(1);
+  }
+
   // 7. Secret & Client Bundle Gate
   const secretRes = checkSecrets();
   if (!secretRes.ok) {
@@ -413,7 +442,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log(`[GATE] PASS: TypeScript OK | ESLint OK | Build OK | Secrets OK | RLS OK | CoreHex: ${tokenRes.coreHex}/${MAX_CORE_COMPONENT_HEX} | LabHex: ${tokenRes.labHex}/${MAX_LAB_COMPONENT_HEX} | Diff: ${diffCheck.message} (exit 0)`);
+  console.log(`[GATE] PASS: TypeScript OK | ESLint OK | Build OK | Secrets OK | RLS OK | CoreHex: ${tokenRes.coreHex}/${MAX_CORE_COMPONENT_HEX} | LabHex: ${tokenRes.labHex}/${MAX_LAB_COMPONENT_HEX} | IndexGz: ${bundleRes.indexKb}/${bundleRes.indexMaxKb}KB | ReactGz: ${bundleRes.vendorReactKb}/${MAX_VENDOR_REACT_GZIP_KB}KB | Diff: ${diffCheck.message} (exit 0)`);
   process.exit(0);
 }
 
@@ -424,6 +453,9 @@ if (require.main === module) {
 module.exports = {
   checkSecrets,
   checkSqlRls,
+  checkBundleBudget,
+  MAX_INDEX_JS_GZIP_KB,
+  MAX_VENDOR_REACT_GZIP_KB,
   scanTextForSecrets,
   decodeJwtRole,
   checkSqlContent,

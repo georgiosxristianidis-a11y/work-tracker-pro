@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { supabase, ensureAuth } from '../lib/supabase';
 import { db, Entry, RawCloudEntryRow, fromWorkEntryRow, parseEntryTimestamp, toWorkEntryRow } from '../lib/db';
 import {
@@ -46,6 +46,7 @@ export const useDevicePairing = ({
 
   const [pairSuccess, setPairSuccess] = useState(false);
   const [connectedDeviceName, setConnectedDeviceName] = useState<string | null>(null);
+  const claimedCodesRef = useRef<Map<string, string>>(new Map());
 
   const broadcastPairSuccess = useCallback(async (code: string, deviceName = 'Windows 11') => {
     // 1. BroadcastChannel (Local browser tabs on same machine)
@@ -117,7 +118,7 @@ export const useDevicePairing = ({
           }
           return storedOwner || uid;
         })();
-        const timeoutPromise = new Promise<null>(res => setTimeout(() => res(null), 2500));
+        const timeoutPromise = new Promise<null>(res => setTimeout(() => res(null), 6000));
         const resolvedOwner = await Promise.race([authPromise, timeoutPromise]);
         if (resolvedOwner) ownerUid = resolvedOwner;
       } catch (err) {
@@ -149,7 +150,6 @@ export const useDevicePairing = ({
   ) => {
     let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
     let bc: BroadcastChannel | null = null;
-    let providedOnce = false;
 
     if (supabase && !strictOfflineMode) {
       const client = supabase;
@@ -157,8 +157,7 @@ export const useDevicePairing = ({
       channel
         .on('broadcast', { event: 'request_pairing' }, () => {
           const active = getPayload();
-          if (active && channel && !providedOnce) {
-            providedOnce = true;
+          if (active && channel && !isPairingPayloadExpired(active)) {
             channel.send({
               type: 'broadcast',
               event: 'provide_payload',
@@ -274,17 +273,23 @@ export const useDevicePairing = ({
         let targetOwnerUid = payload.uid;
 
         const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-        if (localAuthUid && payload.code) {
+        const preClaimed = payload.code ? claimedCodesRef.current.get(payload.code) : undefined;
+        if (preClaimed && (!uuidRe.test(payload.uid) || preClaimed === payload.uid)) {
+          claimedCodesRef.current.delete(payload.code!);
+          targetOwnerUid = preClaimed;
+          await db.setSetting('syncOwnerId', preClaimed);
+        } else if (localAuthUid && payload.code && uuidRe.test(payload.uid)) {
           const { data: claimedOwner, error: claimErr } = await supabase.rpc('claim_pairing_code', {
             p_code: payload.code
           });
-          if (!claimErr && typeof claimedOwner === 'string' && claimedOwner) {
-            if (uuidRe.test(payload.uid) && claimedOwner !== payload.uid) {
-              throw new Error('Pairing code owner mismatch');
-            }
-            targetOwnerUid = claimedOwner;
-            await db.setSetting('syncOwnerId', claimedOwner);
+          if (claimErr || typeof claimedOwner !== 'string' || !claimedOwner) {
+            throw new Error(claimErr?.message || tr('Pairing code expired or invalid.'));
           }
+          if (claimedOwner !== payload.uid) {
+            throw new Error('Pairing code owner mismatch');
+          }
+          targetOwnerUid = claimedOwner;
+          await db.setSetting('syncOwnerId', claimedOwner);
         }
 
         // 2. Query cloud entries when targetOwnerUid is a valid Supabase UUID;
@@ -324,7 +329,7 @@ export const useDevicePairing = ({
           if (localAuthUid && isUuid) {
             const deviceId = getDeviceId();
             const uploadPayload = mergeResult.merged.map((e) =>
-              toWorkEntryRow(e, targetOwnerUid, deviceId)
+              toWorkEntryRow(e, targetOwnerUid, deviceId, Date.now(), true)
             );
             if (uploadPayload.length > 0) {
               const { error: upsertError } = await supabase
@@ -387,22 +392,20 @@ export const useDevicePairing = ({
     }
 
     const client = supabase;
-    return new Promise((resolve, reject) => {
-      const channel = client.channel(`pairing:${code}`);
-      const timeout = setTimeout(() => {
+    const rtPayload = await new Promise<PairingPayload | null>((resolve) => {
+      let settled = false;
+      const done = (val: PairingPayload | null) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
         client.removeChannel(channel);
-        reject(new Error(tr('Pairing code not found or timed out.')));
-      }, 7000);
-
+        resolve(val);
+      };
+      const channel = client.channel(`pairing:${code}`);
+      const timeout = setTimeout(() => done(null), 2500);
       channel
         .on('broadcast', { event: 'provide_payload' }, (msg: { payload?: { payload?: PairingPayload } }) => {
-          clearTimeout(timeout);
-          client.removeChannel(channel);
-          if (msg.payload?.payload) {
-            resolve(msg.payload.payload);
-          } else {
-            reject(new Error(tr('Invalid response from device')));
-          }
+          done(msg.payload?.payload ?? null);
         })
         .subscribe((status) => {
           if (status === 'SUBSCRIBED') {
@@ -411,9 +414,21 @@ export const useDevicePairing = ({
               event: 'request_pairing',
               payload: { clientDeviceId: getDeviceId() }
             });
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            done(null);
           }
         });
     });
+    if (rtPayload) return rtPayload;
+
+    const uid = await ensureAuth();
+    if (!uid) throw new Error(tr('Pairing code not found or timed out.'));
+    const { data: claimedOwner, error: claimErr } = await client.rpc('claim_pairing_code', { p_code: code });
+    if (claimErr || typeof claimedOwner !== 'string' || !claimedOwner) {
+      throw new Error(tr('Pairing code not found or timed out.'));
+    }
+    claimedCodesRef.current.set(code, claimedOwner);
+    return { v: 1, t: Date.now(), uid: claimedOwner, code };
   }, [getDeviceId, strictOfflineMode, tr]);
 
   // Check URL fragment (#pair=...) and legacy query (?pair=...) upon initial boot

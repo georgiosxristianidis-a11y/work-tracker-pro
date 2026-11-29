@@ -19,7 +19,8 @@ import {
   toWorkEntryRow,
   toTombstoneRow,
   fromWorkEntryRow,
-  type Entry
+  type Entry,
+  type RawCloudEntryRow
 } from '../../src/lib/db.ts';
 
 test('device-pairing - payload encoding and decoding round-trip', () => {
@@ -306,4 +307,61 @@ test('device-pairing - deflate-raw async QR compresses 60 shifts under 900 chars
   assert.equal(decoded.code, payload.code);
   assert.equal(decoded.entries?.length, 60);
   assert.equal(decoded.entries?.[59]?.hours, entries[59].hours);
+});
+
+test('reconcileCloudEntries - property fuzz (250 seeded cases): order-independent replica convergence and zero ping-pong', () => {
+  let seed = 0x5eed1234;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rnd() * arr.length)]!;
+  const stamps = [undefined, 1700000000000, 1700000001000, 1700000002000] as const;
+  const hrs = [4, 7.5, 8, 10, 12] as const;
+  const dates = ['2026-05-01', '2026-05-02', '2026-05-03'];
+  type SimDev = { entries: Entry[]; pending: Record<string, number> };
+  const stepSync = (dev: SimDev, cloud: RawCloudEntryRow[]) => {
+    const plan = reconcileCloudEntries(dev.entries, dev.pending, cloud);
+    const delSet = new Set(plan.datesToDeleteLocally);
+    const map = new Map(dev.entries.filter(e => !delSet.has(e.date)).map(e => [e.date, { ...e }] as const));
+    for (const e of plan.entriesToSaveLocally) map.set(e.date, { ...e });
+    const nextPending = { ...dev.pending };
+    for (const d of [...plan.tombstonesToUpload.map(x => x.date), ...plan.entriesToSaveLocally.map(x => x.date)]) delete nextPending[d];
+    const cloudMap = new Map(cloud.map(r => [r.date, { ...r }] as const));
+    for (const e of plan.entriesToUpload) {
+      cloudMap.set(e.date, { date: e.date, hours: e.hours, month: e.month, updated_at: new Date(e.updated_at ?? 0).toISOString(), deleted_at: plan.clearDeletedAtDates.has(e.date) ? null : (cloudMap.get(e.date)?.deleted_at ?? null) });
+    }
+    for (const tb of plan.tombstonesToUpload) {
+      const iso = new Date(tb.deletedAtMs).toISOString();
+      cloudMap.set(tb.date, { date: tb.date, hours: 0, month: tb.date.slice(0, 7), updated_at: iso, deleted_at: iso });
+    }
+    return { dev: { entries: [...map.values()].sort((a, b) => a.date.localeCompare(b.date)), pending: nextPending }, cloud: [...cloudMap.values()], plan };
+  };
+  for (let i = 0; i < 250; i++) {
+    const makeDev = (): SimDev => {
+      const entries: Entry[] = [], pending: Record<string, number> = {};
+      for (const d of dates) {
+        const m = rnd();
+        if (m < 0.45) entries.push({ date: d, hours: pick(hrs), month: '2026-05', updated_at: pick(stamps) });
+        else if (m < 0.75) pending[d] = pick([1700000000000, 1700000001000, 1700000002000]);
+      }
+      return { entries, pending };
+    };
+    const initCloud = dates.flatMap((d): RawCloudEntryRow[] => {
+      const m = rnd();
+      if (m < 0.35) return [{ date: d, hours: pick(hrs), month: '2026-05', updated_at: new Date(pick([0, 1700000000000, 1700000001000])).toISOString(), deleted_at: null }];
+      if (m < 0.6) { const iso = new Date(pick([1700000000000, 1700000001000])).toISOString(); return [{ date: d, hours: 0, month: '2026-05', updated_at: iso, deleted_at: iso }]; }
+      return [];
+    });
+    const a0 = makeDev(), b0 = makeDev();
+    let s1a = stepSync(a0, initCloud), s1b = stepSync(b0, s1a.cloud); s1a = stepSync(s1a.dev, s1b.cloud); s1b = stepSync(s1b.dev, s1a.cloud);
+    let s2b = stepSync(b0, initCloud), s2a = stepSync(a0, s2b.cloud); s2b = stepSync(s2b.dev, s2a.cloud); s2a = stepSync(s2a.dev, s2b.cloud);
+    const norm = (es: Entry[]) => es.map(e => ({ date: e.date, hours: e.hours }));
+    assert.deepEqual(norm(s1a.dev.entries), norm(s1b.dev.entries));
+    assert.deepEqual(norm(s1a.dev.entries), norm(s2a.dev.entries));
+    const st = stepSync(s1a.dev, s1b.cloud).plan;
+    assert.equal(st.entriesToUpload.length + st.entriesToSaveLocally.length + st.datesToDeleteLocally.length + st.tombstonesToUpload.length, 0);
+  }
 });

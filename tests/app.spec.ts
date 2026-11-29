@@ -120,4 +120,25 @@ test.describe('Work Tracker Pro Navigation', () => {
     await ctx.close();
   });
 
+  test('OfflineFallbackBoundary + lazyWithRetry recovers failed lazy chunk on Try Again without reload', async ({ browser }) => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    await ctx.route('**/AnalyticsChart-*.js', (route) => route.abort());
+    const page = await ctx.newPage();
+
+    await page.goto('/');
+    await page.evaluate(() => { (window as unknown as { __bootMarker?: string }).__bootMarker = 'same-session'; });
+
+    await page.locator('nav button').nth(2).click();
+    await expect(page.locator('h3:has-text("Analytics Offline")')).toBeVisible();
+
+    await ctx.unroute('**/AnalyticsChart-*.js');
+    await page.getByRole('button', { name: 'Try Again' }).click();
+
+    await expect(page.locator('h1:has-text("Analytics")')).toBeVisible();
+    await expect(page.locator('h3:has-text("Analytics Offline")')).toHaveCount(0);
+    const marker = await page.evaluate(() => (window as unknown as { __bootMarker?: string }).__bootMarker);
+    expect(marker).toBe('same-session');
+    await ctx.close();
+  });
+
 });

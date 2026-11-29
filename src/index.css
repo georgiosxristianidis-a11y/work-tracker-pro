@@ -21,6 +21,7 @@
   --green: #2a7a4a; --green-bg: rgba(42,122,74,0.07);
   --danger: #c47a72; --danger-bg: rgba(196,122,114,0.1);
   --amber: #d97706; --amber-bg: rgba(217,119,6,0.1);
+  --tg: #3390ec; --tg-bg: rgba(51,144,236,0.1);
 }
 .dark {
   --bg: #0a0a0f; --bg-1: #0f0f14; --b: rgba(255,255,255,0.06); --t1: #f0ece0; --t2: #9e9585; --t3: #a8b0bc; --a: #d4af37; --a-bg: rgba(212,175,55,0.07); --a-b: rgba(212,175,55,0.18);

@@ -289,8 +289,9 @@ export function createCelebration(
 // ─── Color Utility ─────────────────────────────────────────────
 
 /** Parse a CSS hex color (#rgb or #rrggbb) to normalized [r, g, b]. */
-export function hexToGL(hex: string): [number, number, number] {
-  let h = hex.replace('#', '');
+export function hexToGL(hex?: string): [number, number, number] {
+  const raw = hex && hex.startsWith('#') ? hex : '#d4af37';
+  let h = raw.replace('#', '');
   if (h.length === 3) {
     h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
   }

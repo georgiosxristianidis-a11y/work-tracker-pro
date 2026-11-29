@@ -35,7 +35,7 @@ export const SuccessSparkles = ({
 
     // Read accent color from current theme
     const accent = getComputedStyle(canvas).getPropertyValue('--a').trim();
-    const color = hexToGL(accent || '#d4af37');
+    const color = hexToGL(accent);
 
     // Size canvas for device pixel ratio
     const dpr = Math.min(window.devicePixelRatio || 1, 3);

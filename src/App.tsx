@@ -455,7 +455,7 @@ export default function App() {
           </Suspense>
         </OfflineFallbackBoundary>
       ) : (
-        <div className="flex items-center justify-center min-h-screen bg-[#111] font-['Epilogue_Variable']">
+        <div className="flex items-start sm:items-center justify-center min-h-screen bg-[#111] font-['Epilogue_Variable']">
           <AnimatePresence>
             {false && <SplashScreen />}
           </AnimatePresence>

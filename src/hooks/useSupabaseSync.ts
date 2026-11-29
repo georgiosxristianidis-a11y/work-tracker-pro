@@ -280,6 +280,19 @@ export const useSupabaseSync = ({
       if (plan.tombstonesToUpload.length > 0) {
         await pushCloudMutations(syncOwnerId, getDeviceId(), [], new Set(), plan.tombstonesToUpload);
       }
+      if (plan.tombstonesToUpload.length > 0 || plan.entriesToSaveLocally.length > 0) {
+        await withPendingLock(async () => {
+          const latestPending = await readPendingDeletesMap();
+          let changed = false;
+          for (const d of [...plan.tombstonesToUpload.map(t => t.date), ...plan.entriesToSaveLocally.map(e => e.date)]) {
+            if (latestPending[d] !== undefined && latestPending[d] === pendingBefore[d]) {
+              delete latestPending[d];
+              changed = true;
+            }
+          }
+          if (changed) await db.setSetting(PENDING_DELETES_KEY, latestPending);
+        });
+      }
 
       const changedCount = plan.entriesToSaveLocally.length + plan.datesToDeleteLocally.length;
 

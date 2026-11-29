@@ -346,8 +346,11 @@ export function reconcileCloudEntries(
     if (pendingDelTime >= 0) {
       if (cloudActive && cloudTime > pendingDelTime) {
         entriesToSaveLocally.push(cloudActive);
-      } else if (!cloud || !isCloudTombstone || pendingDelTime > cloudDelTime) {
-        tombstonesToUpload.push({ date, deletedAtMs: pendingDelTime });
+      } else {
+        if (local) datesToDeleteLocally.push(date);
+        if (!cloud || !isCloudTombstone || pendingDelTime > cloudDelTime) {
+          tombstonesToUpload.push({ date, deletedAtMs: pendingDelTime });
+        }
       }
       continue;
     }
@@ -361,9 +364,9 @@ export function reconcileCloudEntries(
           clearDeletedAtDates.add(date);
         }
       } else if (cloudActive) {
-        // Equal hours on both sides means nothing to sync, whatever the timestamps say.
+        // Equal hours means nothing to sync; on equal timestamps, higher hours wins so replicas converge.
         if (cloudActive.hours !== local.hours) {
-          if (cloudTime > localTime) {
+          if (cloudTime > localTime || (cloudTime === localTime && cloudActive.hours > local.hours)) {
             entriesToSaveLocally.push(cloudActive);
           } else {
             entriesToUpload.push(local);

@@ -2,14 +2,17 @@ import React, { Component, ErrorInfo, FC, ReactNode } from 'react';
 import { WifiOff, RefreshCw } from 'lucide-react';
 
 type LazyTarget = Parameters<typeof React.lazy>[0] extends () => Promise<{ default: infer C }> ? C : never;
+const failedLazyResetters = new Set<() => void>();
 
 export function lazyWithRetry<T extends LazyTarget>(
   factory: () => Promise<{ default: T }>
 ): FC<React.ComponentProps<T>> {
   let LazyComp = React.lazy(factory);
+  let failed = false;
   const load = (): Promise<{ default: T }> =>
-    factory().catch((err: unknown) => { LazyComp = React.lazy(load); throw err; });
+    factory().catch((err: unknown) => { failed = true; throw err; });
   LazyComp = React.lazy(load);
+  failedLazyResetters.add(() => { if (failed) { failed = false; LazyComp = React.lazy(load); } });
   return (props: React.ComponentProps<T>) => React.createElement(LazyComp, props);
 }
 
@@ -30,6 +33,7 @@ export class OfflineFallbackBoundary extends Component<OfflineFallbackBoundaryPr
   }
 
   handleRetry = () => {
+    failedLazyResetters.forEach((reset) => reset());
     this.setState({ hasError: false });
   };
 

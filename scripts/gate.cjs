@@ -5,7 +5,7 @@ const { execSync } = require('child_process');
 
 const projectRoot = path.resolve(__dirname, '..');
 const HEX_EXEMPT_FILES = new Set(['Logo.tsx', 'BrandedQRCode.tsx']); // Brand mark & QR scan contrast require fixed colors
-const MAX_CORE_COMPONENT_HEX = 5; // Strict ceiling for core Work Tracker Pro UI
+const MAX_CORE_COMPONENT_HEX = 0; // Zero hardcoded #hex allowed in core Work Tracker Pro UI
 const MAX_LAB_COMPONENT_HEX = 35; // Isolated quarantine ceiling for experimental financial-dashboard/
 const MAX_INDEX_JS_GZIP_KB = 95; // Entry bundle gzip ceiling with Supabase (~87.8 KB baseline)
 const MAX_INDEX_NO_SUPABASE_GZIP_KB = 43; // Entry bundle gzip ceiling in CI without .env (~36.0 KB baseline)

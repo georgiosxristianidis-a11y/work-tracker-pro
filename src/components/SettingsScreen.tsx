@@ -693,7 +693,7 @@ export const SettingsScreen = ({
           <div className="absolute inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
             <div className="bg-[var(--bg)] w-full max-w-sm rounded-card border border-[var(--b)] shadow-2xl p-6 space-y-6 animate-in zoom-in-95 duration-200">
               <div className="flex justify-center">
-                <div className="w-12 h-12 rounded-full bg-[#3390ec]/10 flex items-center justify-center text-[#3390ec]">
+                <div className="w-12 h-12 rounded-full bg-[var(--tg-bg)] flex items-center justify-center text-[var(--tg)]">
                   <Send size={24} />
                 </div>
               </div>
@@ -715,7 +715,7 @@ export const SettingsScreen = ({
                   }}
                   className="w-full flex items-center justify-between h-14 px-4 rounded-panel bg-[var(--bg-1)] border border-[var(--b)] hover:bg-[var(--b)] active:scale-[0.98] transition-all"
                 >
-                  <div className="flex items-center gap-3"><AlignLeft size={16} className="text-[#3390ec]" /> <span className="text-sm font-black text-[var(--t1)]">{t('Short Summary (Text)')}</span></div>
+                  <div className="flex items-center gap-3"><AlignLeft size={16} className="text-[var(--tg)]" /> <span className="text-sm font-black text-[var(--t1)]">{t('Short Summary (Text)')}</span></div>
                   <ChevronRight size={16} className="text-[var(--t3)]" />
                 </button>
 
@@ -888,7 +888,7 @@ export const SettingsScreen = ({
                     transition={{ repeat: Infinity, duration: 2 }}
                     className="w-32 h-32 bg-[var(--bg-1)] border border-[var(--b)] rounded-full flex items-center justify-center shadow-2xl"
                   >
-                    <Send size={64} className="text-[#3390ec] ml-2" />
+                    <Send size={64} className="text-[var(--tg)] ml-2" />
                   </motion.div>
                   <div className="text-center space-y-2">
                     <motion.h2 

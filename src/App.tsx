@@ -259,6 +259,37 @@ export default function App() {
     return () => clearInterval(timer);
   }, [isPowerSaveMode, settings.strictOfflineMode, syncWithSupabaseAction]);
 
+  // Pull fresh data when the app starts, returns to the foreground or regains the
+  // network; when it goes to the background, flush a queued push right away so an
+  // edit made on the phone does not stay stuck on the device.
+  const syncActionRef = useRef(syncWithSupabaseAction);
+  useEffect(() => {
+    syncActionRef.current = syncWithSupabaseAction;
+  }, [syncWithSupabaseAction]);
+
+  useEffect(() => {
+    if (!isAuthReady || settings.strictOfflineMode || !supabase) return;
+
+    const runSyncNow = () => {
+      if (bgSyncTimer.current) {
+        clearTimeout(bgSyncTimer.current);
+        bgSyncTimer.current = null;
+      }
+      syncActionRef.current({ silent: true });
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' || bgSyncTimer.current) runSyncNow();
+    };
+
+    runSyncNow();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', runSyncNow);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', runSyncNow);
+    };
+  }, [isAuthReady, settings.strictOfflineMode]);
+
   const { aiInsight, setAiInsight, isAiLoading, generateAiInsight, aiLangOverride, setAiLangOverride } = useAiInsight(settings, addToast);
 
   const getMonthName = useCallback((date: Date) => {

@@ -361,10 +361,13 @@ export function reconcileCloudEntries(
           clearDeletedAtDates.add(date);
         }
       } else if (cloudActive) {
-        if (cloudTime > localTime && cloudActive.hours !== local.hours) {
-          entriesToSaveLocally.push(cloudActive);
-        } else if (localTime > cloudTime || cloudActive.hours !== local.hours) {
-          entriesToUpload.push(local);
+        // Equal hours on both sides means nothing to sync, whatever the timestamps say.
+        if (cloudActive.hours !== local.hours) {
+          if (cloudTime > localTime) {
+            entriesToSaveLocally.push(cloudActive);
+          } else {
+            entriesToUpload.push(local);
+          }
         }
       } else {
         entriesToUpload.push(local);

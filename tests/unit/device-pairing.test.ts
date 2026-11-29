@@ -243,6 +243,41 @@ test('reconcileCloudEntries - server deleted_at tombstone prevents Device B resu
   assert.deepEqual(plan.tombstonesToUpload, [{ date: '2026-11-04', deletedAtMs: 2000 }]);
 });
 
+test('reconcileCloudEntries - phone edits reach an idle laptop, equal hours cause no upload', () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const laptop: Entry[] = [
+    // Phone changed 8h -> 10h later: laptop takes the cloud value, uploads nothing
+    { date: '2026-11-20', hours: 8, month: '2026-11', updated_at: 1000 },
+    // Same hours on both sides with different timestamps: nothing to sync
+    { date: '2026-11-24', hours: 8, month: '2026-11', updated_at: 7000 },
+    // Phone deleted this shift: laptop deletes it too
+    { date: '2026-11-22', hours: 8, month: '2026-11', updated_at: 1000 },
+    // Laptop edited later than the phone: laptop value goes up
+    { date: '2026-11-23', hours: 4, month: '2026-11', updated_at: 7000 },
+  ];
+  const cloudRows = [
+    { date: '2026-11-20', hours: 10, month: '2026-11', updated_at: iso(5000), deleted_at: null },
+    { date: '2026-11-24', hours: 8, month: '2026-11', updated_at: iso(6000), deleted_at: null },
+    { date: '2026-11-22', hours: 0, month: '2026-11', updated_at: iso(5000), deleted_at: iso(5000) },
+    { date: '2026-11-23', hours: 9, month: '2026-11', updated_at: iso(6000), deleted_at: null },
+    // New shift added on the phone
+    { date: '2026-11-21', hours: 6, month: '2026-11', updated_at: iso(5000), deleted_at: null },
+  ];
+
+  const plan = reconcileCloudEntries(laptop, {}, cloudRows);
+
+  assert.deepEqual(
+    plan.entriesToSaveLocally.map(e => ({ date: e.date, hours: e.hours })).sort((a, b) => a.date.localeCompare(b.date)),
+    [
+      { date: '2026-11-20', hours: 10 },
+      { date: '2026-11-21', hours: 6 },
+    ]
+  );
+  assert.deepEqual(plan.datesToDeleteLocally, ['2026-11-22']);
+  assert.deepEqual(plan.entriesToUpload.map(e => ({ date: e.date, hours: e.hours })), [{ date: '2026-11-23', hours: 4 }]);
+  assert.equal(plan.tombstonesToUpload.length, 0);
+});
+
 test('device-pairing - deflate-raw async QR compresses 60 shifts under 900 chars in #pair= URL fragment', async () => {
   const entries = Array.from({ length: 60 }, (_, i) => ({
     date: `2026-${String(Math.floor(i / 28) + 9).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`,

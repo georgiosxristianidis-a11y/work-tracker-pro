@@ -5,8 +5,9 @@ import { AppSettings, MONTH_NAMES, MONTH_NAMES_RUS, MONTH_NAMES_GR } from '../co
 import { Entry } from '../lib/db';
 import { CountingNumber } from './CountingNumber';
 
+import { lazyWithRetry } from './OfflineFallbackBoundary';
 import type { ChartDataItem } from './AnalyticsChart';
-const AnalyticsChart = React.lazy(() => import('./AnalyticsChart'));
+const AnalyticsChart = lazyWithRetry(() => import('./AnalyticsChart'));
 
 interface AnalyticsScreenProps {
   t: (key: string) => string;

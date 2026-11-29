@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect, useRef, lazy, Suspense, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, Suspense, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { supabase } from './lib/supabase';
 import { db, Entry } from './lib/db';
@@ -23,17 +23,17 @@ import { Navigation } from './components/Navigation';
 import { useDoubleTap } from './hooks/useDoubleTap';
 import { Toasts, ToastMessage } from './components/Toasts';
 import { useDevicePairing } from './hooks/useDevicePairing';
-import { OfflineFallbackBoundary } from './components/OfflineFallbackBoundary';
+import { OfflineFallbackBoundary, lazyWithRetry } from './components/OfflineFallbackBoundary';
 import { MONTH_NAMES, MONTH_NAMES_RUS, MONTH_NAMES_GR, AppSettings } from './constants';
 
-const AnalyticsScreen = lazy(() => import('./components/AnalyticsScreen').then(m => ({ default: m.AnalyticsScreen })));
-const TotalScreen = lazy(() => import('./components/TotalScreen').then(m => ({ default: m.TotalScreen })));
-const CalendarScreen = lazy(() => import('./components/CalendarScreen').then(m => ({ default: m.CalendarScreen })));
-const SettingsScreen = lazy(() => import('./components/SettingsScreen').then(m => ({ default: m.SettingsScreen })));
-const FinancialDashboardView = lazy(() => import('./components/financial-dashboard/FinancialDashboardView').then(m => ({ default: m.FinancialDashboardView })));
-const QuickFillModal = lazy(() => import('./components/QuickFillModal').then(m => ({ default: m.QuickFillModal })));
-const EditorModal = lazy(() => import('./components/EditorModal').then(m => ({ default: m.EditorModal })));
-const DevicePairModal = lazy(() => import('./components/DevicePairModal').then(m => ({ default: m.DevicePairModal })));
+const AnalyticsScreen = lazyWithRetry(() => import('./components/AnalyticsScreen').then(m => ({ default: m.AnalyticsScreen })));
+const TotalScreen = lazyWithRetry(() => import('./components/TotalScreen').then(m => ({ default: m.TotalScreen })));
+const CalendarScreen = lazyWithRetry(() => import('./components/CalendarScreen').then(m => ({ default: m.CalendarScreen })));
+const SettingsScreen = lazyWithRetry(() => import('./components/SettingsScreen').then(m => ({ default: m.SettingsScreen })));
+const FinancialDashboardView = lazyWithRetry(() => import('./components/financial-dashboard/FinancialDashboardView').then(m => ({ default: m.FinancialDashboardView })));
+const QuickFillModal = lazyWithRetry(() => import('./components/QuickFillModal').then(m => ({ default: m.QuickFillModal })));
+const EditorModal = lazyWithRetry(() => import('./components/EditorModal').then(m => ({ default: m.EditorModal })));
+const DevicePairModal = lazyWithRetry(() => import('./components/DevicePairModal').then(m => ({ default: m.DevicePairModal })));
 
 // --- Utilities ---
 const haptic = (pattern: number | number[] = 30, enabled = true) => {
@@ -444,9 +444,16 @@ export default function App() {
   return (
     <MotionConfig reducedMotion={isPowerSaveMode ? 'always' : 'user'}>
       {screen === 'finance' && settings.enableFinanceLab ? (
-        <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#141518]"><div className="w-8 h-8 border-2 border-white/20 border-t-white rounded-full animate-spin" /></div>}>
-          <FinancialDashboardView onBackToTracker={() => setScreen('settings')} />
-        </Suspense>
+        <OfflineFallbackBoundary
+          title={settings.language === 'RUS' ? 'Finance Lab офлайн' : 'Finance Lab Offline'}
+          retryText={settings.language === 'RUS' ? 'Повторить' : 'Try Again'}
+          onBack={() => setScreen('settings')}
+          backText={settings.language === 'RUS' ? 'Назад' : 'Back'}
+        >
+          <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[var(--bg)]"><div className="w-8 h-8 border-2 border-[var(--t3)] border-t-[var(--a)] rounded-full animate-spin" /></div>}>
+            <FinancialDashboardView onBackToTracker={() => setScreen('settings')} />
+          </Suspense>
+        </OfflineFallbackBoundary>
       ) : (
         <div className="flex items-center justify-center min-h-screen bg-[#111] font-['Epilogue_Variable']">
           <AnimatePresence>

@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 
 function execSafe(cmd, cwd = process.cwd()) {
   try {
@@ -15,6 +15,57 @@ function execSafe(cmd, cwd = process.cwd()) {
 
 const rootDir = path.resolve(__dirname, '..');
 const worktreesDir = path.join(rootDir, '.worktrees');
+const normPath = (p) => path.resolve(p).replace(/\\/g, '/').toLowerCase();
+
+function findGitLocks(dir, depth = 0) {
+  if (depth > 3 || !fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.name === 'objects' || e.name === 'logs' ? [] : e.isDirectory() ? findGitLocks(path.join(dir, e.name), depth + 1) : e.name.endsWith('.lock') ? [path.join(dir, e.name)] : []);
+}
+
+function checkParallelAgents(excludePath = null, ownBranch = null) {
+  const cRes = execSafe('git rev-parse --git-common-dir', rootDir);
+  const gitCommonDir = cRes.ok ? path.resolve(rootDir, cRes.out) : path.join(rootDir, '.git');
+  const commonRoot = path.dirname(gitCommonDir);
+  const repoName = path.basename(commonRoot);
+  const issues = [];
+  if (process.platform === 'win32') {
+    const ps = "Get-CimInstance Win32_Process | Where-Object { ($_.Name -match '^(claude|codex|aider)(\\.exe)?$' -or $_.CommandLine -match 'claude-code|@anthropic-ai[/\\\\]claude-code|@openai[/\\\\]codex') -and $_.CommandLine -like ('*' + $env:AGENT_GUARD_REPO + '*') } | ForEach-Object { '{0} (PID {1})' -f $_.Name, $_.ProcessId }";
+    try {
+      const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { cwd: commonRoot, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, AGENT_GUARD_REPO: repoName } }).trim();
+      if (out) out.split(/\r?\n/).filter(Boolean).forEach((p) => issues.push(`Active agent process: ${p}`));
+    } catch (_) {}
+  } else {
+    const psRes = execSafe('ps -eo pid=,comm=,args=', commonRoot);
+    if (psRes.ok) for (const line of psRes.out.split('\n')) {
+      const m = line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/);
+      if (m && +m[1] !== process.pid && +m[1] !== process.ppid && /(claude|codex|aider)/i.test(m[2] + ' ' + m[3]) && m[3].toLowerCase().includes(repoName.toLowerCase())) issues.push(`Active agent process: ${m[2]} (PID ${m[1]})`);
+    }
+  }
+  const wtRes = execSafe('git worktree list --porcelain', commonRoot);
+  const skip = new Set([normPath(commonRoot), normPath(excludePath || rootDir)]);
+  if (wtRes.ok) for (const b of wtRes.out.split(/\r?\n\r?\n/)) {
+    const wt = (b.match(/^worktree (.+)$/m) || [])[1];
+    if (!wt || skip.has(normPath(wt))) continue;
+    const br = (b.match(/^branch refs\/heads\/(.+)$/m) || [])[1] || 'detached';
+    const st = execSafe('git status --porcelain', wt);
+    issues.push(`Foreign worktree: ${wt} [${br}, ${st.ok && st.out ? 'dirty' : 'clean'}]`);
+  }
+  findGitLocks(gitCommonDir).forEach((l) => issues.push(`Active git lock: ${path.relative(commonRoot, l)}`));
+  execSafe('git fetch --quiet origin main', commonRoot);
+  const behind = execSafe('git rev-list --count main..origin/main', commonRoot);
+  if (behind.ok && Number(behind.out) > 0) issues.push(`main is behind origin/main by ${behind.out} commit(s)`);
+  const curBr = ownBranch || execSafe('git rev-parse --abbrev-ref HEAD', rootDir).out;
+  const prRes = execSafe('gh pr list --state open --limit 5', commonRoot);
+  if (prRes.ok && prRes.out) for (const line of prRes.out.split(/\r?\n/).filter(Boolean)) {
+    if (!(curBr && line.includes(`\t${curBr}\t`))) issues.push(`Open PR: ${line.replace(/\t+/g, ' | ')}`);
+  }
+  if (issues.length > 0) {
+    console.error('[AGENT-GUARD] BLOCKED — parallel activity detected:\n' + issues.map((i) => `  - ${i}`).join('\n') + '\n[AGENT-GUARD] Wait for other agent/PR to finish, or pass --force explicitly.');
+    process.exit(1);
+  }
+  console.log('[AGENT-GUARD] OK — no parallel agents, foreign worktrees, locks, or blocking PRs.');
+}
 
 function start(name) {
   if (!name || !/^[a-zA-Z0-9-_]+$/.test(name)) {
@@ -89,6 +140,10 @@ function merge(name) {
     process.exit(1);
   }
 
+  if (!process.argv.includes('--force')) {
+    checkParallelAgents(targetPath, branchName);
+  }
+
   console.log(`[ISOLATE] Verifying gate before merge...`);
   const gateRes = execSafe('node scripts/gate.cjs --bypass-diff-limit', targetPath);
   if (!gateRes.ok) {
@@ -103,9 +158,7 @@ function merge(name) {
     process.exit(1);
   }
 
-  // Cleanup worktree and branch
-  abort(name, true);
-  console.log(`[ISOLATE] Merge and cleanup complete for: ${name}`);
+  console.log(`[ISOLATE] Merge complete for: ${name}. Worktree/branch kept until verified on prod; then run: npm run isolate abort ${name}`);
   process.exit(0);
 }
 
@@ -141,8 +194,13 @@ function abort(name, isMerged = false) {
 
 const [,, cmd, taskName] = process.argv;
 
+if (cmd === 'check-agents') {
+  checkParallelAgents();
+  process.exit(0);
+}
+
 if (!cmd || !taskName) {
-  console.log('Usage: node scripts/isolate.cjs <start|verify|merge|abort> <task_name>');
+  console.log('Usage: node scripts/isolate.cjs <start|verify|merge|abort|check-agents> [task_name]');
   process.exit(1);
 }
 

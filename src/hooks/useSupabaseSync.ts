@@ -294,6 +294,18 @@ export const useSupabaseSync = ({
         });
       }
 
+      // Restored rows now match the cloud: record them so the next background
+      // sync does not count them as local edits. Local edits newer than the cloud
+      // are not uploaded by restore, so they keep their previous snapshot value.
+      const prevSnapshot = await db.getSetting<Record<string, number>>('syncSnapshot', {});
+      const notUploaded = new Set(plan.entriesToUpload.map(e => e.date));
+      const restoredSnapshot: Record<string, number> = {};
+      for (const e of await db.getAllEntries()) {
+        if (!notUploaded.has(e.date)) restoredSnapshot[e.date] = e.hours;
+        else if (prevSnapshot[e.date] !== undefined) restoredSnapshot[e.date] = prevSnapshot[e.date];
+      }
+      await db.setSetting('syncSnapshot', restoredSnapshot);
+
       const changedCount = plan.entriesToSaveLocally.length + plan.datesToDeleteLocally.length;
 
       setSyncStatus('success');

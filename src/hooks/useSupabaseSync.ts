@@ -135,19 +135,13 @@ export const useSupabaseSync = ({
       const pendingBefore = await readPendingDeletesMap();
       const pendingKeys = Object.keys(pendingBefore);
 
-      if (silent) {
-        const deltaEntries = allEntries.filter(
-          e => prevSnapshot[e.date] !== e.hours || pendingBefore[e.date] !== undefined
-        );
-        if (deltaEntries.length === 0 && pendingKeys.length === 0) {
-          const nextSnap: Record<string, number> = {};
-          for (const e of allEntries) nextSnap[e.date] = e.hours;
-          await db.setSetting('syncSnapshot', nextSnap);
-          return;
-        }
-      }
+      // Background syncs always pull: edits made on another device must reach this one
+      // even when nothing changed locally. Without local changes the pull stays quiet
+      // (no badge flicker) unless it actually brings new data.
+      const hasLocalChanges = pendingKeys.length > 0 || allEntries.some(e => prevSnapshot[e.date] !== e.hours);
+      const quietPull = silent && !hasLocalChanges;
 
-      setSyncStatus('syncing');
+      if (!quietPull) setSyncStatus('syncing');
 
       const userId = await ensureAuth();
       if (!userId) throw new Error('Could not establish a Supabase session.');
@@ -198,12 +192,20 @@ export const useSupabaseSync = ({
         await db.setSetting('syncSnapshot', finalSnapshot);
       });
 
-      if (plan.datesToDeleteLocally.length > 0 || plan.entriesToSaveLocally.length > 0) {
+      const pulledChanges = plan.datesToDeleteLocally.length > 0 || plan.entriesToSaveLocally.length > 0;
+      if (pulledChanges) {
         await onLocalChange?.();
       }
 
-      setSyncStatus('success');
       setSyncErrorMsg('');
+      if (quietPull && !pulledChanges) {
+        // Nothing moved in either direction: keep the badge as it is, but a previous
+        // error is resolved now.
+        setSyncStatus(s => (s === 'error' ? 'idle' : s));
+      } else {
+        setSyncStatus('success');
+        resetStatusLater(2000);
+      }
       const now = new Date().toLocaleString(settings.language === 'ENG' ? 'en-US' : settings.language === 'RUS' ? 'ru-RU' : 'el-GR', { 
         month: 'short', 
         day: 'numeric', 
@@ -212,8 +214,6 @@ export const useSupabaseSync = ({
       });
       setLastSynced(now);
       setSettings(s => ({ ...s, lastSync: now }));
-
-      resetStatusLater(2000);
 
     } catch (rawErr: unknown) {
       const err = (rawErr && typeof rawErr === 'object' ? rawErr : {}) as { message?: string; error_description?: string; code?: string };

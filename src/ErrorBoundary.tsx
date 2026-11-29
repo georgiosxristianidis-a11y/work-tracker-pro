@@ -1,4 +1,49 @@
 import React, { ErrorInfo, ReactNode } from 'react';
+import { db } from './lib/db';
+
+interface RawSnapshot { entries: unknown[]; settings?: unknown; syncOwnerId: string }
+
+function readRawSnapshot(): Promise<RawSnapshot> {
+  return new Promise((resolve) => {
+    const empty: RawSnapshot = { entries: [], syncOwnerId: '' };
+    if (typeof indexedDB === 'undefined') return resolve(empty);
+    const timer = setTimeout(() => resolve(empty), 1500);
+    const done = (val: RawSnapshot, conn?: IDBDatabase) => {
+      clearTimeout(timer);
+      try { conn?.close(); } catch { /* ignore */ }
+      resolve(val);
+    };
+    try {
+      const openReq = indexedDB.open('WorkTrackerProDB');
+      openReq.onupgradeneeded = (ev) => { if (ev.oldVersion === 0) openReq.transaction?.abort(); };
+      openReq.onerror = () => done(empty);
+      openReq.onsuccess = () => {
+        const conn = openReq.result;
+        const stores = ['entries', 'settings'].filter((s) => conn.objectStoreNames.contains(s));
+        if (stores.length === 0) return done(empty, conn);
+        const tx = conn.transaction(stores, 'readonly');
+        let entries: unknown[] = [];
+        let settings: unknown;
+        let syncOwnerId = '';
+        if (stores.includes('entries')) {
+          tx.objectStore('entries').getAll().onsuccess = (e) => {
+            const res = (e.target as IDBRequest).result;
+            if (Array.isArray(res)) entries = res;
+          };
+        }
+        if (stores.includes('settings')) {
+          tx.objectStore('settings').getAll().onsuccess = (e) => {
+            for (const rec of ((e.target as IDBRequest).result as Array<{ key?: string; value?: unknown }>) ?? []) {
+              if (rec?.key === 'settings') settings = rec.value;
+              if (rec?.key === 'syncOwnerId' && typeof rec.value === 'string') syncOwnerId = rec.value;
+            }
+          };
+        }
+        tx.oncomplete = tx.onerror = tx.onabort = () => done({ entries, settings, syncOwnerId }, conn);
+      };
+    } catch { done(empty); }
+  });
+}
 
 interface Props {
   children?: ReactNode;
@@ -46,18 +91,37 @@ export class ErrorBoundary extends React.Component<Props, State> {
               >
                 Restart App
               </button>
+              <button
+                onClick={async () => {
+                  const snap = await readRawSnapshot();
+                  const payload = { version: 1 as const, exportedAt: Date.now(), entries: snap.entries, ...(snap.settings && typeof snap.settings === 'object' ? { settings: snap.settings } : {}) };
+                  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+                  const a = Object.assign(document.createElement('a'), { href: url, download: `work-tracker-backup-${new Date().toISOString().slice(0, 10)}.json` });
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }}
+                className="w-full h-14 rounded-[16px] bg-[var(--bg)] text-[var(--t1)] border border-[var(--b)] font-black uppercase tracking-widest text-xs flex items-center justify-center active:scale-95 transition-all"
+              >
+                Download Data (JSON)
+              </button>
               <button 
                 onClick={async () => {
-                  if (confirm('This will wipe all local data. Are you sure?')) {
-                    // Keep the Supabase session keys: the anonymous uid is the only
-                    // link to the user's cloud backup — wiping it orphans those rows.
-                    const preserved = Object.entries(localStorage).filter(([k]) => k.startsWith('sb-'));
-                    localStorage.clear();
-                    preserved.forEach(([k, v]) => localStorage.setItem(k, v));
+                  if (!confirm('This will wipe all local data. Are you sure?')) return;
+                  const { syncOwnerId } = await readRawSnapshot();
+                  const preserved = Object.entries(localStorage).filter(([k]) => k.startsWith('sb-') || k === 'device_id');
+                  localStorage.clear();
+                  preserved.forEach(([k, v]) => localStorage.setItem(k, v));
+                  await new Promise<void>((res) => {
+                    const t = setTimeout(res, 1500);
                     const req = indexedDB.deleteDatabase('WorkTrackerProDB');
-                    req.onsuccess = () => window.location.reload();
-                    req.onerror = () => window.location.reload();
+                    req.onsuccess = req.onerror = req.onblocked = () => { clearTimeout(t); res(); };
+                  });
+                  if (syncOwnerId) {
+                    try { await db.init(); await db.setSetting('syncOwnerId', syncOwnerId); } catch { /* ignore */ }
                   }
+                  window.location.reload();
                 }}
                 className="w-full h-14 rounded-[16px] bg-transparent text-[var(--danger)] border border-[var(--danger)]/20 font-black uppercase tracking-widest text-xs flex items-center justify-center active:scale-95 transition-all"
               >

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -9,10 +11,14 @@ const {
   scanTextForSecrets,
   checkSqlContent,
   decodeJwtRole,
+  checkBundleBudget,
+  MAX_INDEX_JS_GZIP_KB,
 } = require('../../scripts/gate.cjs') as {
   scanTextForSecrets: (text: string, label: string, opts?: { checkFallbacks?: boolean }) => string[];
   checkSqlContent: (sql: string, label: string) => string[];
   decodeJwtRole: (token: string) => string | null;
+  checkBundleBudget: (assetsDir?: string) => { ok: boolean; indexKb?: number; vendorReactKb?: number; message?: string };
+  MAX_INDEX_JS_GZIP_KB: number;
 };
 
 function makeFakeJwt(payload: Record<string, unknown>): string {
@@ -118,4 +124,22 @@ test('gate sql/rls - passes real supabase/schema.sql and deny-all supabase/keepa
     'pairing_codes must never overwrite owner_uid on code conflict (hijack vector)'
   );
   assert.match(schemaSql, /on\s+conflict\s*\(\s*code\s*\)\s+do\s+nothing/i);
+});
+
+test('gate bundle budget - passes within gzip ceilings and rejects missing or bloated chunks', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-bundle-gate-'));
+  try {
+    assert.equal(checkBundleBudget(tmpDir).ok, false);
+    fs.writeFileSync(path.join(tmpDir, 'index-test1.js'), 'console.log(1);');
+    fs.writeFileSync(path.join(tmpDir, 'vendor-react-test1.js'), 'console.log(2);');
+    const passRes = checkBundleBudget(tmpDir);
+    assert.equal(passRes.ok, true);
+
+    fs.writeFileSync(path.join(tmpDir, 'index-test1.js'), crypto.randomBytes((MAX_INDEX_JS_GZIP_KB + 4) * 1024));
+    const failRes = checkBundleBudget(tmpDir);
+    assert.equal(failRes.ok, false);
+    assert.match(failRes.message ?? '', /Bundle gzip budget exceeded/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

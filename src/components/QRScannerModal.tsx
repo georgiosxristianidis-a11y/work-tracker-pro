@@ -254,10 +254,10 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
-      <div className="relative w-full max-w-sm rounded-3xl bg-zinc-950 border border-zinc-800 shadow-2xl overflow-hidden flex flex-col">
+    <div className="absolute inset-0 z-10 flex items-center justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] bg-black/80 backdrop-blur-md animate-in fade-in">
+      <div className="relative w-full max-w-sm max-h-full rounded-3xl bg-zinc-950 border border-zinc-800 shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-zinc-800/80">
+        <div className="shrink-0 flex items-center justify-between p-4 border-b border-zinc-800/80">
           <div className="flex items-center gap-2 text-zinc-100 font-semibold text-sm">
             <Camera className="w-4 h-4 text-[var(--a)]" />
             <span>{tr('Scan QR Code')}</span>
@@ -273,6 +273,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
           </button>
         </div>
 
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
         {/* Viewfinder area */}
         <div className="relative w-full aspect-square bg-black flex items-center justify-center overflow-hidden">
           <video
@@ -367,6 +368,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
               <span>{tr('Flashlight')}</span>
             </button>
           )}
+        </div>
         </div>
       </div>
     </div>

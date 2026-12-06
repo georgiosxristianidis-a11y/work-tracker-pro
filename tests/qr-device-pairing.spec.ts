@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { encodePairingPayload } from '../src/lib/device-pairing';
 
 test.describe('QR Device Pairing E2E', () => {
@@ -118,5 +118,54 @@ test.describe('QR Device Pairing E2E', () => {
 
     await expect(guestPage.locator('h4', { hasText: 'Device Connected' })).toBeVisible({ timeout: 5000 });
     await expect(hostPage.locator('h4', { hasText: 'Device Connected' })).toBeVisible({ timeout: 5000 });
+  });
+});
+
+test.describe('QR Device Pairing mobile layout', () => {
+  const expectUncovered = async (...locators: Locator[]) => {
+    for (const locator of locators) {
+      await expect(locator).toBeInViewport();
+      expect(await locator.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return hit !== null && el.contains(hit);
+      })).toBe(true);
+    }
+  };
+  const expectReachableByScroll = async (locator: Locator) => {
+    const content = locator.locator('xpath=ancestor::div[contains(@class, "overflow-y-auto")][1]');
+    await content.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    expect(await content.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expectUncovered(locator);
+  };
+
+  test('6. Show QR tab at 360x740 with 15 entries: header and tabs above Topbar, content scrolls to Share JSON', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.addInitScript(() => {
+      if (localStorage.getItem('ls_migrated') === 'true') return;
+      for (let day = 10; day <= 24; day++) localStorage.setItem(`2026-11-${day}`, '8');
+    });
+    await page.goto('/');
+    const migratedToast = page.getByText('Migrated 15 entries');
+    await expect(migratedToast).toBeVisible({ timeout: 5000 });
+    await expect(migratedToast).toHaveCount(0, { timeout: 5000 });
+    await page.locator('nav button').nth(3).click();
+    await page.locator('button', { hasText: /Pair Device \(QR Code\)/i }).click();
+    await expect(page.getByText('Full database: 15 days')).toBeAttached({ timeout: 5000 });
+    const header = page.locator('h3', { hasText: 'Device Pairing' });
+    await expectUncovered(header, header.locator('xpath=ancestor::div[1]/following-sibling::button[1]'),
+      page.locator('button', { hasText: 'Show QR' }), page.locator('button', { hasText: 'Have a code?' }));
+    await expectReachableByScroll(page.locator('button', { hasText: 'Share database file (.json)' }));
+  });
+
+  test('7. Have a code? tab on a small 360x440 screen: tabs not covered, Link with code reachable by scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 440 });
+    await page.goto('/');
+    await page.locator('nav button').nth(3).click();
+    await page.locator('button', { hasText: /Pair Device \(QR Code\)/i }).click();
+    await page.locator('button', { hasText: 'Have a code?' }).click();
+    await expectUncovered(page.locator('button', { hasText: 'Show QR' }), page.locator('button', { hasText: 'Have a code?' }));
+    await page.locator('input[placeholder="6Q9E-VUBT"]').fill('ABCD2345');
+    await expectReachableByScroll(page.locator('button:enabled', { hasText: 'Link with code' }));
   });
 });

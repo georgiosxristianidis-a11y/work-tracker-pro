@@ -175,12 +175,12 @@ export const DevicePairModal: React.FC<DevicePairModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-      <div className={`relative w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden flex flex-col ${
+    <div className="fixed sm:absolute inset-0 z-[130] flex items-center justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] bg-black/70 backdrop-blur-sm animate-in fade-in">
+      <div className={`relative w-full max-w-md max-h-full rounded-3xl border shadow-2xl overflow-hidden flex flex-col ${
         'apple-glass-panel border-[var(--b)] text-[var(--t1)]'
       }`}>
         {/* Header */}
-        <div className={`flex items-center justify-between p-4 border-b ${
+        <div className={`shrink-0 flex items-center justify-between p-4 border-b ${
           'border-[var(--b)]'
         }`}>
           <div className="flex items-center gap-2">
@@ -201,7 +201,7 @@ export const DevicePairModal: React.FC<DevicePairModalProps> = ({
 
         {isPairedSuccess ? (
           /* Synchronous Realtime Success State (Elara pattern: You're linked / Device connected) */
-          <div className="p-8 flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-300">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-8 flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-300">
             <div className="w-20 h-20 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-4 relative">
               <div className="absolute inset-0 rounded-full bg-emerald-400/10 animate-ping" />
               <Check className="w-10 h-10 relative z-10 stroke-[2.5]" />
@@ -222,7 +222,7 @@ export const DevicePairModal: React.FC<DevicePairModalProps> = ({
         ) : (
           <>
             {/* Tab switch */}
-            <div className={`flex p-1.5 mx-4 mt-4 rounded-xl border ${
+            <div className={`shrink-0 flex p-1.5 mx-4 mt-4 rounded-xl border ${
               'bg-[var(--bg)] border-[var(--b)]'
             }`}>
               <button
@@ -258,7 +258,7 @@ export const DevicePairModal: React.FC<DevicePairModalProps> = ({
             </div>
 
             {/* Content */}
-            <div className="p-4 flex flex-col items-center">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 flex flex-col items-center">
               {pendingPayload ? (
                 /* Confirmation Dialog for existing local entries */
                 <div className="w-full flex flex-col items-center py-4 text-center">

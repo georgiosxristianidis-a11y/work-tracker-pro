@@ -168,7 +168,7 @@ test.describe('Live Verification: New Features & Tasks', () => {
     await pairButtonEng.click();
 
     // 6.4 Assert modal is open
-    const modal = page.locator('div.fixed.z-50');
+    const modal = page.locator('div.fixed.z-\\[130\\]');
     await expect(modal).toBeVisible();
 
     // Wait for generation to complete and QR to be visible

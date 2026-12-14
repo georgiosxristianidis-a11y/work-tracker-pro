@@ -330,6 +330,9 @@ export const useDevicePairing = ({
             await db.saveMany(mergeResult.merged);
           }
 
+          let fromCloudCount = mergeResult.newFromCloud;
+          let fromDeviceCount = mergeResult.newFromLocal;
+
           // Reconcile against raw cloud rows (tombstones included) so a shift deleted on the
           // owner side is not resurrected by this device's stale local copy.
           if (localAuthUid && isUuid && fetchedCloudRows) {
@@ -340,6 +343,10 @@ export const useDevicePairing = ({
             if (plan.entriesToSaveLocally.length > 0) {
               await db.saveMany(plan.entriesToSaveLocally);
             }
+            // Count from the reconciled result: entries added or changed locally, and entries sent up.
+            const hoursBefore = new Map(localEntries.map((e) => [e.date, e.hours] as const));
+            fromCloudCount = (await db.getAllEntries()).filter((e) => hoursBefore.get(e.date) !== e.hours).length;
+            fromDeviceCount = plan.entriesToUpload.length;
             const deviceId = getDeviceId();
             const uploadPayload = plan.entriesToUpload.map((e) =>
               toWorkEntryRow(e, targetOwnerUid, deviceId, Date.now(), plan.clearDeletedAtDates.has(e.date))
@@ -355,7 +362,7 @@ export const useDevicePairing = ({
           }
 
           addToast(
-            `${tr('Synchronized')}: +${mergeResult.newFromCloud} ${tr('from cloud')}, +${mergeResult.newFromLocal} ${tr('from device')}`,
+            `${tr('Synchronized')}: +${fromCloudCount} ${tr('from cloud')}, +${fromDeviceCount} ${tr('from device')}`,
             'success'
           );
         }

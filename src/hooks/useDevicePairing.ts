@@ -13,8 +13,10 @@ import {
   generatePairingCode,
   isPairingPayloadExpired,
   mergeEntries,
-  PairingPayload
+  PairingPayload,
+  reconcileCloudEntries
 } from '../lib/device-pairing';
+import { readPendingDeletesMap } from './useSupabaseSync';
 
 export interface PreparedPairingSession {
   url: string;
@@ -296,6 +298,7 @@ export const useDevicePairing = ({
         //    non-UUID P2P payloads or sleeping/unreachable cloud fall back to inline QR shifts.
         const isUuid = uuidRe.test(targetOwnerUid);
         let activeCloudEntries: Entry[] = [];
+        let fetchedCloudRows: RawCloudEntryRow[] | null = null;
         if (isUuid) {
           const { data: cloudRows, error: fetchError } = await supabase
             .from('work_entries')
@@ -305,7 +308,8 @@ export const useDevicePairing = ({
             if (p2pEntries.length === 0) throw fetchError;
             console.warn('Cloud fetch skipped during pairing, using inline QR entries:', fetchError.message);
           } else {
-            activeCloudEntries = ((cloudRows as RawCloudEntryRow[] | null) || [])
+            fetchedCloudRows = (cloudRows as RawCloudEntryRow[] | null) || [];
+            activeCloudEntries = fetchedCloudRows
               .filter(r => (r.deleted_at === null || r.deleted_at === undefined) && Number(r.hours) > 0)
               .map(fromWorkEntryRow);
           }
@@ -326,10 +330,26 @@ export const useDevicePairing = ({
             await db.saveMany(mergeResult.merged);
           }
 
-          if (localAuthUid && isUuid) {
+          let fromCloudCount = mergeResult.newFromCloud;
+          let fromDeviceCount = mergeResult.newFromLocal;
+
+          // Reconcile against raw cloud rows (tombstones included) so a shift deleted on the
+          // owner side is not resurrected by this device's stale local copy.
+          if (localAuthUid && isUuid && fetchedCloudRows) {
+            const plan = reconcileCloudEntries(mergeResult.merged, await readPendingDeletesMap(), fetchedCloudRows);
+            if (plan.datesToDeleteLocally.length > 0) {
+              await db.deleteMany(plan.datesToDeleteLocally);
+            }
+            if (plan.entriesToSaveLocally.length > 0) {
+              await db.saveMany(plan.entriesToSaveLocally);
+            }
+            // Count from the reconciled result: entries added or changed locally, and entries sent up.
+            const hoursBefore = new Map(localEntries.map((e) => [e.date, e.hours] as const));
+            fromCloudCount = (await db.getAllEntries()).filter((e) => hoursBefore.get(e.date) !== e.hours).length;
+            fromDeviceCount = plan.entriesToUpload.length;
             const deviceId = getDeviceId();
-            const uploadPayload = mergeResult.merged.map((e) =>
-              toWorkEntryRow(e, targetOwnerUid, deviceId, Date.now(), true)
+            const uploadPayload = plan.entriesToUpload.map((e) =>
+              toWorkEntryRow(e, targetOwnerUid, deviceId, Date.now(), plan.clearDeletedAtDates.has(e.date))
             );
             if (uploadPayload.length > 0) {
               const { error: upsertError } = await supabase
@@ -342,7 +362,7 @@ export const useDevicePairing = ({
           }
 
           addToast(
-            `${tr('Synchronized')}: +${mergeResult.newFromCloud} ${tr('from cloud')}, +${mergeResult.newFromLocal} ${tr('from device')}`,
+            `${tr('Synchronized')}: +${fromCloudCount} ${tr('from cloud')}, +${fromDeviceCount} ${tr('from device')}`,
             'success'
           );
         }

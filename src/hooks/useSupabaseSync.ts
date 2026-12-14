@@ -22,7 +22,7 @@ const withPendingLock = <T,>(fn: () => Promise<T>): Promise<T> => {
   return run;
 };
 
-async function readPendingDeletesMap(): Promise<Record<string, number>> {
+export async function readPendingDeletesMap(): Promise<Record<string, number>> {
   const raw = await db.getSetting<unknown>(PENDING_DELETES_KEY, {});
   if (!raw || typeof raw !== 'object') return {};
   if (Array.isArray(raw)) {
@@ -39,6 +39,25 @@ async function readPendingDeletesMap(): Promise<Record<string, number>> {
     if (parsed !== undefined) clean[date] = parsed;
   }
   return clean;
+}
+
+// The server re-parents links when an owner device pairs into another group, so the cached
+// syncOwnerId can go stale. Trust device_links when it has a row for this session; otherwise
+// (no link, network error) keep the cached value as before.
+async function resolveSyncOwnerId(userId: string): Promise<string> {
+  const cached = await db.getSetting<string>('syncOwnerId', '');
+  if (!supabase) return cached || userId;
+  const { data, error } = await supabase
+    .from('device_links')
+    .select('owner_uid')
+    .eq('member_uid', userId)
+    .maybeSingle();
+  const linkedOwner = !error && data && typeof data.owner_uid === 'string' ? data.owner_uid : '';
+  if (linkedOwner && linkedOwner !== cached) {
+    await db.setSetting('syncOwnerId', linkedOwner);
+    return linkedOwner;
+  }
+  return cached || userId;
 }
 
 const isMissingDeletedAtCol = (err: { code?: string; message?: string } | null | undefined): boolean =>
@@ -145,7 +164,7 @@ export const useSupabaseSync = ({
 
       const userId = await ensureAuth();
       if (!userId) throw new Error('Could not establish a Supabase session.');
-      const syncOwnerId = await db.getSetting<string>('syncOwnerId', '') || userId;
+      const syncOwnerId = await resolveSyncOwnerId(userId);
       const device_id = getDeviceId();
 
       const { data: cloudData, error: fetchErr } = await supabase
@@ -257,7 +276,7 @@ export const useSupabaseSync = ({
     try {
       const userId = await ensureAuth();
       if (!userId) throw new Error('Could not establish a Supabase session.');
-      const syncOwnerId = await db.getSetting<string>('syncOwnerId', '') || userId;
+      const syncOwnerId = await resolveSyncOwnerId(userId);
 
       const { data, error } = await supabase
         .from('work_entries')
@@ -384,7 +403,7 @@ export const useSupabaseSync = ({
     try {
       const userId = await ensureAuth();
       if (!userId) return;
-      const syncOwnerId = await db.getSetting<string>('syncOwnerId', '') || userId;
+      const syncOwnerId = await resolveSyncOwnerId(userId);
       if (datesToTombstone.length > 0) {
         const nowMs = Date.now();
         await pushCloudMutations(

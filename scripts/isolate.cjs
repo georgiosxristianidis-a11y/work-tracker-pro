@@ -23,23 +23,27 @@ function findGitLocks(dir, depth = 0) {
     e.name === 'objects' || e.name === 'logs' ? [] : e.isDirectory() ? findGitLocks(path.join(dir, e.name), depth + 1) : e.name.endsWith('.lock') ? [path.join(dir, e.name)] : []);
 }
 
-function checkParallelAgents(excludePath = null, ownBranch = null) {
+function checkParallelAgents(excludePath = null, ownBranch = null, force = false) {
   const cRes = execSafe('git rev-parse --git-common-dir', rootDir);
   const gitCommonDir = cRes.ok ? path.resolve(rootDir, cRes.out) : path.join(rootDir, '.git');
   const commonRoot = path.dirname(gitCommonDir);
   const repoName = path.basename(commonRoot);
   const issues = [];
   if (process.platform === 'win32') {
-    const ps = "Get-CimInstance Win32_Process | Where-Object { ($_.Name -match '^(claude|codex|aider)(\\.exe)?$' -or $_.CommandLine -match 'claude-code|@anthropic-ai[/\\\\]claude-code|@openai[/\\\\]codex') -and $_.CommandLine -like ('*' + $env:AGENT_GUARD_REPO + '*') } | ForEach-Object { '{0} (PID {1})' -f $_.Name, $_.ProcessId }";
+    // Ancestors of this process (the agent running the guard) are skipped; CreationDate check guards against reused PIDs.
+    const ps = "$all = @(Get-CimInstance Win32_Process); $byId = @{}; foreach ($x in $all) { $byId[[int]$x.ProcessId] = $x }; $anc = @{}; $p = [int]$env:AGENT_GUARD_PID; $prev = $null; while ($p -and $byId.ContainsKey($p) -and -not $anc.ContainsKey($p)) { $cur = $byId[$p]; if ($prev -and $cur.CreationDate -gt $prev.CreationDate) { break }; $anc[$p] = 1; $prev = $cur; $p = [int]$cur.ParentProcessId }; $all | Where-Object { -not $anc.ContainsKey([int]$_.ProcessId) -and ($_.Name -match '^(claude|codex|aider)(\\.exe)?$' -or $_.CommandLine -match 'claude-code|@anthropic-ai[/\\\\]claude-code|@openai[/\\\\]codex') -and $_.CommandLine -like ('*' + $env:AGENT_GUARD_REPO + '*') } | ForEach-Object { '{0} (PID {1})' -f $_.Name, $_.ProcessId }";
     try {
-      const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { cwd: commonRoot, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, AGENT_GUARD_REPO: repoName } }).trim();
+      const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { cwd: commonRoot, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, AGENT_GUARD_REPO: repoName, AGENT_GUARD_PID: String(process.pid) } }).trim();
       if (out) out.split(/\r?\n/).filter(Boolean).forEach((p) => issues.push(`Active agent process: ${p}`));
     } catch (_) {}
   } else {
-    const psRes = execSafe('ps -eo pid=,comm=,args=', commonRoot);
-    if (psRes.ok) for (const line of psRes.out.split('\n')) {
-      const m = line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/);
-      if (m && +m[1] !== process.pid && +m[1] !== process.ppid && /(claude|codex|aider)/i.test(m[2] + ' ' + m[3]) && m[3].toLowerCase().includes(repoName.toLowerCase())) issues.push(`Active agent process: ${m[2]} (PID ${m[1]})`);
+    const psRes = execSafe('ps -eo pid=,ppid=,comm=,args=', commonRoot);
+    const rows = psRes.ok ? psRes.out.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean) : [];
+    const parentOf = new Map(rows.map((m) => [+m[1], +m[2]]));
+    const ancestors = new Set();
+    for (let p = process.pid; p > 0 && !ancestors.has(p); p = parentOf.get(p) || 0) ancestors.add(p);
+    for (const m of rows) {
+      if (!ancestors.has(+m[1]) && /(claude|codex|aider)/i.test(m[3] + ' ' + m[4]) && m[4].toLowerCase().includes(repoName.toLowerCase())) issues.push(`Active agent process: ${m[3]} (PID ${m[1]})`);
     }
   }
   const wtRes = execSafe('git worktree list --porcelain', commonRoot);
@@ -59,6 +63,11 @@ function checkParallelAgents(excludePath = null, ownBranch = null) {
   const prRes = execSafe('gh pr list --state open --limit 5', commonRoot);
   if (prRes.ok && prRes.out) for (const line of prRes.out.split(/\r?\n/).filter(Boolean)) {
     if (!(curBr && line.includes(`\t${curBr}\t`))) issues.push(`Open PR: ${line.replace(/\t+/g, ' | ')}`);
+  }
+  if (issues.length > 0 && force) {
+    // --force still lists every issue so the bypass is visible in the log, it only skips the exit code.
+    console.warn('[AGENT-GUARD] FORCED — continuing despite parallel activity:\n' + issues.map((i) => `  - ${i}`).join('\n'));
+    return;
   }
   if (issues.length > 0) {
     console.error('[AGENT-GUARD] BLOCKED — parallel activity detected:\n' + issues.map((i) => `  - ${i}`).join('\n') + '\n[AGENT-GUARD] Wait for other agent/PR to finish, or pass --force explicitly.');
@@ -195,7 +204,7 @@ function abort(name, isMerged = false) {
 const [,, cmd, taskName] = process.argv;
 
 if (cmd === 'check-agents') {
-  checkParallelAgents();
+  checkParallelAgents(null, null, process.argv.includes('--force'));
   process.exit(0);
 }
 

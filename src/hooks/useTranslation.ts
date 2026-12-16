@@ -223,6 +223,14 @@ const dictRUS: Record<string, string> = {
   'Wake in Supabase': 'Разбудить в Supabase',
   'Fullscreen': 'Полный экран',
   'Dribbble Mockup': 'Режим презентации',
+  "Account": "Аккаунт",
+  "Anonymous account: cloud data is lost if every device is reset. Link Google to recover it.": "Анонимный аккаунт: если сбросить все устройства, облачные данные пропадут. Привяжите Google, чтобы их восстановить.",
+  "Link Google account": "Привязать Google",
+  "Already linked? Sign in with Google": "Уже привязан? Войти через Google",
+  "Tap again: switch this device to the Google account": "Нажмите ещё раз: переключить устройство на аккаунт Google",
+  "Linked to Google": "Привязан к Google",
+  "This Google account is already linked. Use \"Sign in with Google\" in Settings.": "Этот Google уже привязан. Используйте «Войти через Google» в настройках.",
+  "Google sign-in failed": "Ошибка входа через Google",
 };
 
 const dictGR: Record<string, string> = {
@@ -394,6 +402,14 @@ const dictGR: Record<string, string> = {
   'Fullscreen': 'Πλήρης οθόνη',
   'Dribbble Mockup': 'Προβολή παρουσίασης',
   'synced': 'συγχρ.',
+  "Account": "Λογαριασμός",
+  "Anonymous account: cloud data is lost if every device is reset. Link Google to recover it.": "Ανώνυμος λογαριασμός: αν γίνει επαναφορά σε όλες τις συσκευές, τα δεδομένα cloud χάνονται. Συνδέστε Google για ανάκτηση.",
+  "Link Google account": "Σύνδεση λογαριασμού Google",
+  "Already linked? Sign in with Google": "Ήδη συνδεδεμένο; Είσοδος με Google",
+  "Tap again: switch this device to the Google account": "Πατήστε ξανά: αλλαγή συσκευής στον λογαριασμό Google",
+  "Linked to Google": "Συνδεδεμένο με Google",
+  "This Google account is already linked. Use \"Sign in with Google\" in Settings.": "Αυτός ο λογαριασμός Google είναι ήδη συνδεδεμένος. Χρησιμοποιήστε «Είσοδος με Google» στις Ρυθμίσεις.",
+  "Google sign-in failed": "Αποτυχία εισόδου με Google",
 };
 
 export function useTranslation(language: string) {

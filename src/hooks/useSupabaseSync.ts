@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { supabase, ensureAuth } from '../lib/supabase';
+import { useTranslation } from './useTranslation';
 import { db, Entry, RawCloudEntryRow, parseEntryTimestamp, toTombstoneRow, toWorkEntryRow } from '../lib/db';
 import { reconcileCloudEntries } from '../lib/device-pairing';
 import { AppSettings } from '../constants';
@@ -45,6 +46,14 @@ export async function readPendingDeletesMap(): Promise<Record<string, number>> {
 // syncOwnerId can go stale. Trust device_links when it has a row for this session; otherwise
 // (no link, network error) keep the cached value as before.
 async function resolveSyncOwnerId(userId: string): Promise<string> {
+  // After signing in to another account (recovery on a new device) the cached owner belongs to
+  // the previous uid: drop it so device_links or the new uid decide. Installs without the marker
+  // keep their cache.
+  const cachedFor = await db.getSetting<string>('syncOwnerAuthUid', '');
+  if (cachedFor !== userId) {
+    if (cachedFor) await db.setSetting('syncOwnerId', '');
+    await db.setSetting('syncOwnerAuthUid', userId);
+  }
   const cached = await db.getSetting<string>('syncOwnerId', '');
   if (!supabase) return cached || userId;
   const { data, error } = await supabase
@@ -59,6 +68,19 @@ async function resolveSyncOwnerId(userId: string): Promise<string> {
   }
   return cached || userId;
 }
+
+// A failed OAuth redirect (link or sign-in) comes back with error_code in the query or hash.
+// Read it at module load, before the Supabase client's async init, then strip the params.
+function takeAuthRedirectErrorCode(): string | null {
+  const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const code = query.get('error_code') || hash.get('error_code') || query.get('error') || hash.get('error');
+  if (!code) return null;
+  window.history.replaceState(null, '', window.location.pathname);
+  return code;
+}
+
+let authRedirectErrorCode = takeAuthRedirectErrorCode();
 
 const isMissingDeletedAtCol = (err: { code?: string; message?: string } | null | undefined): boolean =>
   Boolean(err && (err.code === 'PGRST204' || err.code === '42703' || err.message?.includes('deleted_at')));
@@ -84,6 +106,17 @@ export const useSupabaseSync = ({
   }, [cancelStatusReset]);
 
   useEffect(() => cancelStatusReset, [cancelStatusReset]);
+
+  const t = useTranslation(settings.language);
+  useEffect(() => {
+    const code = authRedirectErrorCode;
+    authRedirectErrorCode = null;
+    if (code === 'identity_already_exists') {
+      addToast(t('This Google account is already linked. Use "Sign in with Google" in Settings.'), 'warning');
+    } else if (code) {
+      addToast(`${t('Google sign-in failed')}: ${code}`, 'error');
+    }
+  }, [addToast, t]);
 
   const pushCloudMutations = useCallback(async (
     userId: string,

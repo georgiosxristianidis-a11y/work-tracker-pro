@@ -23,7 +23,7 @@ function findGitLocks(dir, depth = 0) {
     e.name === 'objects' || e.name === 'logs' ? [] : e.isDirectory() ? findGitLocks(path.join(dir, e.name), depth + 1) : e.name.endsWith('.lock') ? [path.join(dir, e.name)] : []);
 }
 
-function checkParallelAgents(excludePath = null, ownBranch = null) {
+function checkParallelAgents(excludePath = null, ownBranch = null, force = false) {
   const cRes = execSafe('git rev-parse --git-common-dir', rootDir);
   const gitCommonDir = cRes.ok ? path.resolve(rootDir, cRes.out) : path.join(rootDir, '.git');
   const commonRoot = path.dirname(gitCommonDir);
@@ -59,6 +59,11 @@ function checkParallelAgents(excludePath = null, ownBranch = null) {
   const prRes = execSafe('gh pr list --state open --limit 5', commonRoot);
   if (prRes.ok && prRes.out) for (const line of prRes.out.split(/\r?\n/).filter(Boolean)) {
     if (!(curBr && line.includes(`\t${curBr}\t`))) issues.push(`Open PR: ${line.replace(/\t+/g, ' | ')}`);
+  }
+  if (issues.length > 0 && force) {
+    // --force still lists every issue so the bypass is visible in the log, it only skips the exit code.
+    console.warn('[AGENT-GUARD] FORCED — continuing despite parallel activity:\n' + issues.map((i) => `  - ${i}`).join('\n'));
+    return;
   }
   if (issues.length > 0) {
     console.error('[AGENT-GUARD] BLOCKED — parallel activity detected:\n' + issues.map((i) => `  - ${i}`).join('\n') + '\n[AGENT-GUARD] Wait for other agent/PR to finish, or pass --force explicitly.');
@@ -195,7 +200,7 @@ function abort(name, isMerged = false) {
 const [,, cmd, taskName] = process.argv;
 
 if (cmd === 'check-agents') {
-  checkParallelAgents();
+  checkParallelAgents(null, null, process.argv.includes('--force'));
   process.exit(0);
 }
 

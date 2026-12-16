@@ -403,8 +403,17 @@ export const DevicePairModal: React.FC<DevicePairModalProps> = ({
                       type="text"
                       maxLength={9}
                       placeholder="6Q9E-VUBT"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
                       value={manualCodeInput}
-                      onChange={(e) => setManualCodeInput(normalizePairingCode(e.target.value))}
+                      onChange={(e) => {
+                        // Rewriting the value mid-IME-composition (mobile keyboards) breaks the composition.
+                        const isComposing = (e.nativeEvent as InputEvent).isComposing;
+                        setManualCodeInput(isComposing ? e.target.value : normalizePairingCode(e.target.value));
+                      }}
+                      onCompositionEnd={(e) => setManualCodeInput(normalizePairingCode(e.currentTarget.value))}
                       className={`w-full py-2.5 px-3 rounded-xl text-center font-mono text-base font-bold tracking-widest border transition-all uppercase outline-none focus:ring-2 focus:border-[var(--a)] ${
                         isDark ? 'bg-zinc-900 border-[var(--b)] text-[var(--t1)]' : 'bg-zinc-100 border-[var(--b)] text-[var(--t1)]'
                       }`}

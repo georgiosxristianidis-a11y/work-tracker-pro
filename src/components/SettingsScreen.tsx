@@ -8,6 +8,7 @@ import { AppSettings } from '../constants';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useDataExport } from '../hooks/useDataExport';
 import { useAppStore } from '../store/useAppStore';
+import { AccountStatus, getAccountStatus, linkGoogleAccount, signInWithGoogleAccount } from '../lib/supabase';
 
 interface SettingsScreenProps {
   settings: AppSettings;
@@ -81,6 +82,28 @@ export const SettingsScreen = ({
   const [isUpdatingSW, setIsUpdatingSW] = React.useState(false);
 
   const [showWipeSheet, setShowWipeSheet] = React.useState(false);
+  const [account, setAccount] = React.useState<AccountStatus | null>(null);
+  const [confirmAccountSwitch, setConfirmAccountSwitch] = React.useState(false);
+  React.useEffect(() => {
+    let active = true;
+    getAccountStatus().then((status) => { if (active) setAccount(status); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const handleLinkGoogle = async () => {
+    haptic(10);
+    const error = await linkGoogleAccount(window.location.origin + window.location.pathname);
+    if (error) addToast(error, 'error');
+  };
+  const handleSignInWithGoogle = async () => {
+    haptic(10);
+    if (!confirmAccountSwitch) {
+      setConfirmAccountSwitch(true);
+      return;
+    }
+    setConfirmAccountSwitch(false);
+    const error = await signInWithGoogleAccount(window.location.origin + window.location.pathname);
+    if (error) addToast(error, 'error');
+  };
 
   const handleConfirmedWipe = React.useCallback(async () => {
     if (onWipeData) {
@@ -645,6 +668,33 @@ export const SettingsScreen = ({
             >
               <QrCode size={14} className="text-[var(--a)]" /> {t('Pair Device (QR Code)')}
             </button>
+
+            {account && (
+              <div className="mt-2 p-3.5 rounded-panel bg-[var(--bg)] border border-[var(--b)] flex flex-col gap-2">
+                <span className="text-[9px] font-bold text-[var(--t3)] uppercase tracking-wider">{t('Account')}</span>
+                {account.isAnonymous ? (
+                  <>
+                    <span className="text-micro font-medium text-[var(--t3)] leading-snug">{t('Anonymous account: cloud data is lost if every device is reset. Link Google to recover it.')}</span>
+                    <button
+                      onClick={handleLinkGoogle}
+                      disabled={settings.strictOfflineMode}
+                      className="h-12 flex items-center justify-center gap-2 rounded-panel font-black text-xs active:scale-95 transition-all disabled:opacity-50 bg-[var(--t1)] text-[var(--bg)]"
+                    >
+                      {t('Link Google account')}
+                    </button>
+                    <button
+                      onClick={handleSignInWithGoogle}
+                      disabled={settings.strictOfflineMode}
+                      className="h-12 flex items-center justify-center gap-2 rounded-panel font-black text-xs active:scale-95 transition-all disabled:opacity-50 apple-glass-btn text-[var(--t1)]"
+                    >
+                      {confirmAccountSwitch ? t('Tap again: switch this device to the Google account') : t('Already linked? Sign in with Google')}
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-xs font-bold text-[var(--t1)] break-words">{t('Linked to Google')}: {account.email ?? 'Google'}</span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

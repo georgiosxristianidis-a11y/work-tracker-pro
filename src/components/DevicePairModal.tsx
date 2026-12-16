@@ -68,6 +68,10 @@ export const DevicePairModal: React.FC<DevicePairModalProps> = ({
     if (incomingPayload && !isPairingPayloadExpired(incomingPayload)) setPendingPayload(incomingPayload);
   }, [incomingPayload]);
   const [isApplying, setIsApplying] = useState(false);
+  const [isOverwriteArmed, setIsOverwriteArmed] = useState(false);
+  useEffect(() => {
+    setIsOverwriteArmed(false);
+  }, [pendingPayload]);
   const [manualCodeInput, setManualCodeInput] = useState<string>('');
   const [isResolvingCode, setIsResolvingCode] = useState(false);
   const [isPairedSuccess, setIsPairedSuccess] = useState(false);
@@ -283,14 +287,26 @@ export const DevicePairModal: React.FC<DevicePairModalProps> = ({
                     </button>
                     <button
                       disabled={isApplying}
-                      onClick={() => executePairing(pendingPayload, 'overwrite')}
+                      onClick={() => {
+                        if (!isOverwriteArmed) {
+                          setIsOverwriteArmed(true);
+                          return;
+                        }
+                        executePairing(pendingPayload, 'overwrite');
+                      }}
                       className={`w-full py-2 px-4 rounded-xl text-xs font-semibold border transition-all ${
-                        isDark
-                          ? 'border-[var(--b)] text-[var(--t2)] hover:bg-zinc-900'
-                          : 'border-[var(--b)] text-zinc-700 hover:bg-zinc-50'
+                        isOverwriteArmed
+                          ? 'border-[var(--danger)] text-[var(--danger)]'
+                          : isDark
+                            ? 'border-[var(--b)] text-[var(--t2)] hover:bg-zinc-900'
+                            : 'border-[var(--b)] text-zinc-700 hover:bg-zinc-50'
                       }`}
                     >
-                      <span>{tr('Overwrite local data with cloud')}</span>
+                      <span>
+                        {isOverwriteArmed
+                          ? `${tr('Tap again to delete local entries')}: ${localEntriesCount}`
+                          : tr('Overwrite local data with cloud')}
+                      </span>
                     </button>
                     <button
                       disabled={isApplying}

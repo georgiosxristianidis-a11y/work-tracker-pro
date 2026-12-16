@@ -318,7 +318,15 @@ export const useDevicePairing = ({
         const combinedRemote = mergeEntries(p2pEntries, activeCloudEntries).merged;
         const localEntries = await db.getAllEntries();
 
-        if (mode === 'overwrite') {
+        // Overwriting with an empty remote set would wipe this device (e.g. a full phone
+        // joining a fresh laptop). The code is already claimed and the link exists on the
+        // server at this point, so finish pairing as a merge instead of failing half-way.
+        const effectiveMode = mode === 'overwrite' && combinedRemote.length === 0 ? 'merge' : mode;
+        if (effectiveMode !== mode) {
+          addToast(tr('The other device has no shifts. Local data kept and merged.'), 'warning');
+        }
+
+        if (effectiveMode === 'overwrite') {
           await db.clearAll();
           if (combinedRemote.length > 0) {
             await db.saveMany(combinedRemote);

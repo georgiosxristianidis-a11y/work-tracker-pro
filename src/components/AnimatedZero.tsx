@@ -129,10 +129,6 @@ export const AnimatedZero = ({ type, t, onClick }: AnimatedZeroProps) => {
         pillRef.current.style.transform = `scale(${(1 - 0.03 * ease).toFixed(4)})`;
       }
 
-      if (raw >= 1) {
-        fireCatapult(cx, cy, cs, cr);
-        return;
-      }
       rafRef.current = requestAnimationFrame(tick);
     };
 

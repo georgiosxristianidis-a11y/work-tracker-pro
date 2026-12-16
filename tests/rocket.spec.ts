@@ -37,8 +37,10 @@ test.describe('Rocket Zero State Test', () => {
       await page.mouse.down();
       await page.waitForTimeout(160);
       await expect(rocketZero).toHaveAttribute('data-rocket-state', 'charging');
-      await expect(rocketZero).toHaveAttribute('data-rocket-state', 'launching', { timeout: 1200 });
+      await page.waitForTimeout(900);
+      await expect(rocketZero).toHaveAttribute('data-rocket-state', 'charging');
       await page.mouse.up();
+      await expect(rocketZero).toHaveAttribute('data-rocket-state', 'launching');
     }
 
     await expect(page.locator('button:has-text("Quick Fill")')).toBeVisible({ timeout: 3000 });

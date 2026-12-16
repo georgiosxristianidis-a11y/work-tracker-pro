@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Clock, TrendingUp, Calendar } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Calendar } from 'lucide-react';
 import { AppSettings } from '../constants';
 import { Entry } from '../lib/db';
 import { formatMoney, shiftMonth } from '../lib/utils';
@@ -53,19 +53,6 @@ export const HomeScreen = ({
 }: HomeScreenProps) => {
 
   const overtime = React.useMemo(() => entries.reduce((s, e) => s + Math.max(0, e.hours - settings.normal), 0), [entries, settings.normal]);
-
-  const currentMonthData = chartData && chartData.length > 0 ? chartData[chartData.length - 1] : { earnings: totalEarned, hours: totalHours };
-  const prevMonthData = chartData && chartData.length > 1 ? chartData[chartData.length - 2] : { earnings: 0, hours: 0 };
-
-  const calculateTrend = (current: number, prev: number) => {
-    if (!current) current = 0;
-    if (!prev) prev = 0;
-    if (prev === 0) return current > 0 ? 100 : 0;
-    return Math.round(((current - prev) / prev) * 100);
-  };
-
-  const earningsTrend = calculateTrend(currentMonthData.earnings, prevMonthData.earnings);
-  const hoursTrend = calculateTrend(currentMonthData.hours, prevMonthData.hours);
 
   const celebration = useCelebration({
     viewDate,
@@ -153,13 +140,6 @@ export const HomeScreen = ({
                     </>
                   )}
                 </div>
-                <div className="flex flex-col mt-2 gap-1 items-start whitespace-nowrap">
-                  <div className={`text-[12px] font-bold tabular-nums flex items-center gap-1 ${earningsTrend > 0 ? 'text-[var(--green)]' : earningsTrend < 0 ? 'text-[var(--danger)]' : 'text-[var(--t1)]'}`}>
-                    {earningsTrend > 0 ? <TrendingUp size={12} strokeWidth={3} /> : (earningsTrend < 0 ? <TrendingUp size={12} strokeWidth={3} className="rotate-180" /> : null)}
-                    {earningsTrend > 0 ? '+' : ''}{earningsTrend}%
-                  </div>
-                  <span className="text-micro text-[var(--t3)] font-normal">{t('vs last month')}</span>
-                </div>
               </div>
               <div className="flex flex-col items-start text-left flex-1 min-w-0">
                 <span className="text-micro font-bold uppercase tracking-wider text-[var(--t3)] mb-1">{t('Hours')}</span>
@@ -169,13 +149,6 @@ export const HomeScreen = ({
                     className="text-xl sm:text-2xl font-black text-[var(--t1)] tabular-nums"
                   />
                   <span className="text-xs sm:text-sm font-bold text-[var(--t3)]">h</span>
-                </div>
-                <div className="flex flex-col mt-2 gap-1 items-start whitespace-nowrap">
-                  <div className={`text-[12px] font-bold tabular-nums flex items-center gap-1 ${hoursTrend > 0 ? 'text-[var(--green)]' : hoursTrend < 0 ? 'text-[var(--danger)]' : 'text-[var(--t1)]'}`}>
-                    {hoursTrend > 0 ? <TrendingUp size={12} strokeWidth={3} /> : (hoursTrend < 0 ? <TrendingUp size={12} strokeWidth={3} className="rotate-180" /> : null)}
-                    {hoursTrend > 0 ? '+' : ''}{hoursTrend}%
-                  </div>
-                  <span className="text-micro text-[var(--t3)] font-normal">{t('vs last month')}</span>
                 </div>
               </div>
               <div className="flex flex-col items-start text-left flex-1 min-w-0">

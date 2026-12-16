@@ -229,7 +229,7 @@ export const CalendarScreen = ({
           <span className="text-micro font-bold text-[var(--t3)] uppercase tracking-widest leading-none mb-1 ml-1 block h-[12px]">
             {viewDate.getFullYear()}
           </span>
-          <h1 className="text-2xl font-black tracking-[0.05em] text-[var(--t1)] truncate pr-2">
+          <h1 className="text-3xl font-black tracking-tighter text-[var(--t1)] truncate pr-2">
             {monthName}
           </h1>
         </div>

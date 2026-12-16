@@ -46,6 +46,7 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
   }, []);
 
   const isOnline = isOnlineState && !strictMode;
+  const showSyncText = !isOnline || syncStatus === 'error';
 
   return (
     <div className="absolute top-0 left-0 right-0 h-[calc(56px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-6 flex items-center justify-between shrink-0 z-[100] apple-glass-bar border-b border-[var(--b)]">
@@ -92,7 +93,12 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
           {privacyMode ? <EyeOff size={16} strokeWidth={2} /> : <Eye size={16} strokeWidth={2} />}
         </button>
 
-        <div className="h-9 flex items-center gap-1.5 px-3 rounded-full text-xs font-bold apple-glass-pill text-[var(--t2)] shrink-0 transition-all">
+        <button
+          type="button"
+          onClick={() => { haptic(10); setScreen('settings'); }}
+          aria-label={lastSynced ? `${t('synced')} ${lastSynced}` : t('online')}
+          className={`h-9 min-w-9 flex items-center justify-center gap-1.5 rounded-full text-xs font-bold text-[var(--t2)] shrink-0 transition-all active:scale-95 ${showSyncText ? 'px-3 apple-glass-pill' : ''}`}
+        >
           {strictMode ? (
             <div className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] opacity-70" />
           ) : syncStatus === 'syncing' ? (
@@ -102,15 +108,15 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
           ) : !isOnline ? (
             <div className="w-1.5 h-1.5 rounded-full bg-[var(--t3)] opacity-60" />
           ) : (
-            <div className="w-1.5 h-1.5 rounded-full bg-[var(--green)]" />
+            <div className="w-2 h-2 rounded-full bg-[var(--green)] shadow-[0_0_6px_2px_var(--green)]" />
           )}
-          <span className="flex flex-col min-w-0">
+          {showSyncText && <span className="flex flex-col min-w-0">
             <span className="lowercase text-micro font-bold tracking-wider">{strictMode ? t('offline') : isOnline ? (syncStatus === 'syncing' ? t('syncing') : t('online')) : t('offline')}</span>
             {lastSynced && (
               <span className="text-micro font-semibold text-[var(--t3)] tabular-nums whitespace-nowrap">{t('synced')} {lastSynced}</span>
             )}
-          </span>
-        </div>
+          </span>}
+        </button>
       </div>
     </div>
   );

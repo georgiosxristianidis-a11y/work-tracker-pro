@@ -30,16 +30,20 @@ function checkParallelAgents(excludePath = null, ownBranch = null, force = false
   const repoName = path.basename(commonRoot);
   const issues = [];
   if (process.platform === 'win32') {
-    const ps = "Get-CimInstance Win32_Process | Where-Object { ($_.Name -match '^(claude|codex|aider)(\\.exe)?$' -or $_.CommandLine -match 'claude-code|@anthropic-ai[/\\\\]claude-code|@openai[/\\\\]codex') -and $_.CommandLine -like ('*' + $env:AGENT_GUARD_REPO + '*') } | ForEach-Object { '{0} (PID {1})' -f $_.Name, $_.ProcessId }";
+    // Ancestors of this process (the agent running the guard) are skipped; CreationDate check guards against reused PIDs.
+    const ps = "$all = @(Get-CimInstance Win32_Process); $byId = @{}; foreach ($x in $all) { $byId[[int]$x.ProcessId] = $x }; $anc = @{}; $p = [int]$env:AGENT_GUARD_PID; $prev = $null; while ($p -and $byId.ContainsKey($p) -and -not $anc.ContainsKey($p)) { $cur = $byId[$p]; if ($prev -and $cur.CreationDate -gt $prev.CreationDate) { break }; $anc[$p] = 1; $prev = $cur; $p = [int]$cur.ParentProcessId }; $all | Where-Object { -not $anc.ContainsKey([int]$_.ProcessId) -and ($_.Name -match '^(claude|codex|aider)(\\.exe)?$' -or $_.CommandLine -match 'claude-code|@anthropic-ai[/\\\\]claude-code|@openai[/\\\\]codex') -and $_.CommandLine -like ('*' + $env:AGENT_GUARD_REPO + '*') } | ForEach-Object { '{0} (PID {1})' -f $_.Name, $_.ProcessId }";
     try {
-      const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { cwd: commonRoot, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, AGENT_GUARD_REPO: repoName } }).trim();
+      const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { cwd: commonRoot, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, AGENT_GUARD_REPO: repoName, AGENT_GUARD_PID: String(process.pid) } }).trim();
       if (out) out.split(/\r?\n/).filter(Boolean).forEach((p) => issues.push(`Active agent process: ${p}`));
     } catch (_) {}
   } else {
-    const psRes = execSafe('ps -eo pid=,comm=,args=', commonRoot);
-    if (psRes.ok) for (const line of psRes.out.split('\n')) {
-      const m = line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/);
-      if (m && +m[1] !== process.pid && +m[1] !== process.ppid && /(claude|codex|aider)/i.test(m[2] + ' ' + m[3]) && m[3].toLowerCase().includes(repoName.toLowerCase())) issues.push(`Active agent process: ${m[2]} (PID ${m[1]})`);
+    const psRes = execSafe('ps -eo pid=,ppid=,comm=,args=', commonRoot);
+    const rows = psRes.ok ? psRes.out.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean) : [];
+    const parentOf = new Map(rows.map((m) => [+m[1], +m[2]]));
+    const ancestors = new Set();
+    for (let p = process.pid; p > 0 && !ancestors.has(p); p = parentOf.get(p) || 0) ancestors.add(p);
+    for (const m of rows) {
+      if (!ancestors.has(+m[1]) && /(claude|codex|aider)/i.test(m[3] + ' ' + m[4]) && m[4].toLowerCase().includes(repoName.toLowerCase())) issues.push(`Active agent process: ${m[3]} (PID ${m[1]})`);
     }
   }
   const wtRes = execSafe('git worktree list --porcelain', commonRoot);

@@ -67,12 +67,6 @@ export const HomeScreen = ({
     calcEarnings,
   });
 
-  const currentMonthPrefix = `${viewDate.getFullYear()}-${String(viewDate.getMonth() + 1).padStart(2, '0')}`;
-  const selectedDaysCount = React.useMemo(
-    () => entries.filter(e => e.date.startsWith(currentMonthPrefix) && e.hours > 0).length,
-    [entries, currentMonthPrefix]
-  );
-
   return (
     <div className="space-y-4 pt-1 relative">
       <SuccessSparkles
@@ -120,49 +114,26 @@ export const HomeScreen = ({
           <div className="absolute top-0 right-0 w-32 h-32 bg-[var(--a)]/5 rounded-full blur-3xl pointer-events-none" />
           
           <span className="text-xs font-black uppercase tracking-widest text-[var(--t3)] relative z-10">{t('Monthly Summary')}</span>
-          <div className="relative min-h-[84px] flex items-center">
-            <div data-testid="monthly-stats" className={`grid grid-cols-3 gap-4 w-full transition-all duration-500 ${totalHours === 0 ? 'opacity-0 invisible' : 'opacity-100 visible'}`}>
-              <div className="flex flex-col items-start text-left flex-1 min-w-0">
-                <span className="text-micro font-bold uppercase tracking-wider text-[var(--t3)] mb-1">{t('Earnings')}</span>
-                <div 
-                  onClick={() => { if (haptic) haptic(10); setSettings(s => ({ ...s, privacyMode: !s.privacyMode })); }}
-                  className="flex items-baseline gap-1.5 h-[36px] justify-start whitespace-nowrap overflow-visible transition-all duration-300 cursor-pointer select-none"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={settings.privacyMode ? t('Show Earnings') : t('Hide Earnings')}
-                >
-                  {settings.privacyMode ? (
-                    <span className="text-xl sm:text-2xl font-black text-[var(--t2)] tracking-widest">{curSym} ••••</span>
-                  ) : (
-                    <>
-                      <span className="text-base text-[var(--t3)] font-light">{curSym}</span>
-                      <RollingNumber
-                        value={formatMoney(totalEarned)}
-                        className="text-xl sm:text-2xl font-black text-[var(--t1)] tabular-nums"
-                      />
-                    </>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-col items-start text-left flex-1 min-w-0">
-                <span className="text-micro font-bold uppercase tracking-wider text-[var(--t3)] mb-1">{t('Hours')}</span>
-                <div className="flex items-baseline gap-1 h-[36px] justify-start whitespace-nowrap overflow-visible">
-                  <RollingNumber
-                    value={totalHours}
-                    className="text-xl sm:text-2xl font-black text-[var(--t1)] tabular-nums"
-                  />
-                  <span className="text-xs sm:text-sm font-bold text-[var(--t3)]">h</span>
-                </div>
-              </div>
-              <div className="flex flex-col items-start text-left flex-1 min-w-0">
-                <span className="text-micro font-bold uppercase tracking-wider text-[var(--t3)] mb-1">{t('Days')}</span>
-                <div className="flex items-baseline gap-1 h-[36px] justify-start whitespace-nowrap overflow-visible">
-                  <RollingNumber
-                    value={selectedDaysCount}
-                    className="text-xl sm:text-2xl font-black text-[var(--t1)] tabular-nums"
-                  />
-                  <span className="text-xs sm:text-sm font-bold text-[var(--t3)]">d</span>
-                </div>
+          <div className="relative min-h-[104px] flex items-center">
+            <div data-testid="monthly-stats" className={`w-full flex justify-center transition-all duration-500 ${totalHours === 0 ? 'opacity-0 invisible' : 'opacity-100 visible'}`}>
+              <div
+                onClick={() => { if (haptic) haptic(10); setSettings(s => ({ ...s, privacyMode: !s.privacyMode })); }}
+                className="flex items-baseline gap-2 whitespace-nowrap cursor-pointer select-none"
+                role="button"
+                tabIndex={0}
+                aria-label={settings.privacyMode ? t('Show Earnings') : t('Hide Earnings')}
+              >
+                {settings.privacyMode ? (
+                  <span className="text-4xl font-black text-[var(--t2)] tracking-widest">{curSym} ••••</span>
+                ) : (
+                  <>
+                    <span className="text-2xl text-[var(--t3)] font-light">{curSym}</span>
+                    <RollingNumber
+                      value={formatMoney(totalEarned)}
+                      className="text-4xl font-black text-[var(--t1)] tabular-nums"
+                    />
+                  </>
+                )}
               </div>
             </div>
             

@@ -1,30 +1,24 @@
-# TASK HANDOFF: claude/keen-greider-73047b
-- **Timestamp**: 2026-12-16T21:31:20.839Z
-- **Branch**: claude/keen-greider-73047b
-- **Last Commit**: cdbc636 feat(auth): link anonymous account to Google and recover on a new device
+# TASK HANDOFF: claude/flat-online-dot
+- **Timestamp**: 2026-12-17T18:29:56.770Z
+- **Branch**: claude/flat-online-dot
+- **Last Commit**: a5195a7 style(home): monthly summary focuses on one centered earnings figure
 - **Gate Status**: PASS (TypeScript + Build OK)
 
 ## Changed Files (git status -s)
 ```
-(clean working tree)
+?? .claude/
 ```
 
+## State
+- PR 68 (`claude/flat-online-dot` -> main) open, CI pending, merge only on owner OK.
+  4 commits: flat online dot, Workspace card (Log today / Fill N days / All set), summary cleanup, centered earnings.
+- Not checked visually: Workspace states "Log today" and "All set".
+- Missing RU/GR strings: Today, Log today, All set, Not logged yet, Every workday is logged.
+- Analytics redesign lives in session "Analytics: убрать Hours/Velocity, периоды 3M/All/свой":
+  waits for owner on plan (5 files, ~120 lines), Work Velocity card (A remove / B keep) and where to branch
+  (A separate worktree from origin/main, B on top of PR 68). Includes goal-ring glow (opacity 0.12, blur-3xl).
+
 ## Next Action
-- [ ] Verify next atomic goal
-- [ ] Run `npm run gate` before commit
-
-## Update 2026-12-16 evening (final)
-- User verified phone -> laptop sync on real devices: works.
-- Merged into main, CI green on all: #57 (0796c32, pairing code input kept visible during mobile IME), #58 (21fd590, check:agents honours --force and skips own ancestor processes), #59 (persistent storage request + Google account linking; merged before CI finished, CI later green).
-- `check:agents -- --force` now works on main.
-
-## Update 2026-12-17
-- Google provider configured in Supabase; link on the owner phone and sign-in on the laptop verified. #61 (Google buttons) and #62 (AI insight controls hidden, verified on prod) merged.
-- `fix/claim-google-owner`: `claim_pairing_code` refuses to move a Google-linked caller, or a caller with a Google-linked member, under another owner. The SQL was not executed or tested locally; it takes effect only after the user runs the function from `supabase/schema.sql` in the Dashboard SQL Editor.
-
-## Next Action (final)
-- [ ] User: run `create or replace function public.claim_pairing_code` from `supabase/schema.sql` in Supabase SQL Editor. Never purge anonymous users (ON DELETE CASCADE).
-- [ ] User, two devices: after the SQL, Google-linked device enters the code of an unrelated device -> refusal message; empty device enters the Google device's code -> pairs as before.
-- [ ] User: Google sign-in on a clean device (incognito or Edge).
-- [ ] Delete local `claude/freeze-ai-insight` once the root checkout is off it (origin branch already deleted).
-- [ ] Weed merged branches and old worktrees: `claude/fix-pair-code-input-42f107`, `claude/guard-self-exclude-3c47ff`, `claude/keen-greider-73047b`, `fix/check-agents-force`, `fix/pairing-overwrite-guard`, `worktree/pairing-sync-owner`.
+- [ ] Owner: answer the Analytics session (plan, Work Velocity, branch)
+- [ ] Watch PR 68 CI, merge on owner OK
+- [ ] Add RU/GR translations for the new Workspace strings

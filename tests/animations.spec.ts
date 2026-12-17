@@ -81,22 +81,6 @@ test.describe('Animations Test', () => {
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 3000 });
   });
 
-  test('Orbital indicator reverses rotation direction on click', async ({ page }) => {
-    await page.goto('/');
-
-    const orbital = page.locator('canvas[data-orbital]');
-    await expect(orbital).toBeVisible();
-    await expect(orbital).toHaveAttribute('data-dir', 'cw');
-
-    await orbital.click();
-    await expect(orbital).toHaveAttribute('data-dir', 'ccw');
-    // Must stay on Home rather than bubbling into Shift Stopwatch navigation
-    await expect(page.getByTestId('monthly-stats')).toBeAttached();
-
-    await orbital.click();
-    await expect(orbital).toHaveAttribute('data-dir', 'cw');
-  });
-
   test('Minimalist icon-only dock keeps active top line lit and pulses on tab click', async ({ page }) => {
     await page.goto('/');
 

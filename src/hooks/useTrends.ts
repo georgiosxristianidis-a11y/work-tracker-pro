@@ -43,10 +43,12 @@ export function useTrends(
 
   const lastMonth = toMonthKey(viewDate);
 
-  // Months from the earliest stored entry up to the viewed month; feeds "All time" and the custom range pickers.
+  // Months from the earliest entry to the latest of: viewed month, current month, newest entry; feeds "All time" and the custom range pickers.
   const availableMonths = useMemo(() => {
-    const earliest = historyEntries.reduce((min, e) => (e.date < min ? e.date : min), lastMonth).slice(0, 7);
-    return listMonths(earliest, lastMonth);
+    const entryMonths = historyEntries.map((e) => e.date.slice(0, 7));
+    const earliest = entryMonths.reduce((min, m) => (m < min ? m : min), lastMonth);
+    const latest = [toMonthKey(new Date()), ...entryMonths].reduce((max, m) => (m > max ? m : max), lastMonth);
+    return listMonths(earliest, latest);
   }, [historyEntries, lastMonth]);
 
   const chartData = useMemo(() => {

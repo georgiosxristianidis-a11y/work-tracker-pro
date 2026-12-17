@@ -48,9 +48,11 @@ export const DynamicHeroCapsule: React.FC<DynamicHeroCapsuleProps> = ({
               {mode === 'today' ? t('Today') : t('All set')}
             </span>
           )}
-          <span className="text-micro font-semibold text-[var(--t3)] mt-1 truncate">
-            {mode === 'today' ? t('Not logged yet') : mode === 'fill' ? preview.dateRangeLabel : t('Every workday is logged')}
-          </span>
+          {mode !== 'fill' && (
+            <span className="text-micro font-semibold text-[var(--t3)] mt-1 truncate">
+              {mode === 'today' ? t('Not logged yet') : t('Every workday is logged')}
+            </span>
+          )}
         </div>
 
         {mode !== 'done' && (

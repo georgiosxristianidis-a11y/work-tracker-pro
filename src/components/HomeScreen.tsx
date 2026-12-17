@@ -68,7 +68,6 @@ export const HomeScreen = ({
   });
 
   const currentMonthPrefix = `${viewDate.getFullYear()}-${String(viewDate.getMonth() + 1).padStart(2, '0')}`;
-  const daysInMonth = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
   const selectedDaysCount = React.useMemo(
     () => entries.filter(e => e.date.startsWith(currentMonthPrefix) && e.hours > 0).length,
     [entries, currentMonthPrefix]
@@ -121,8 +120,8 @@ export const HomeScreen = ({
           <div className="absolute top-0 right-0 w-32 h-32 bg-[var(--a)]/5 rounded-full blur-3xl pointer-events-none" />
           
           <span className="text-xs font-black uppercase tracking-widest text-[var(--t3)] relative z-10">{t('Monthly Summary')}</span>
-          <div className="relative min-h-[84px] flex justify-center">
-            <div data-testid="monthly-stats" className={`grid grid-cols-3 gap-2 sm:gap-4 w-full max-w-[360px] justify-between transition-all duration-500 ${totalHours === 0 ? 'opacity-0 invisible' : 'opacity-100 visible'}`}>
+          <div className="relative min-h-[84px] flex items-center">
+            <div data-testid="monthly-stats" className={`grid grid-cols-3 gap-4 w-full transition-all duration-500 ${totalHours === 0 ? 'opacity-0 invisible' : 'opacity-100 visible'}`}>
               <div className="flex flex-col items-start text-left flex-1 min-w-0">
                 <span className="text-micro font-bold uppercase tracking-wider text-[var(--t3)] mb-1">{t('Earnings')}</span>
                 <div 
@@ -163,12 +162,6 @@ export const HomeScreen = ({
                     className="text-xl sm:text-2xl font-black text-[var(--t1)] tabular-nums"
                   />
                   <span className="text-xs sm:text-sm font-bold text-[var(--t3)]">d</span>
-                </div>
-                <div className="flex flex-col mt-2 gap-1 items-start whitespace-nowrap">
-                  <div className="text-[12px] font-bold text-[var(--t2)] tabular-nums flex items-center gap-1">
-                    {daysInMonth > 0 ? `${Math.round((selectedDaysCount / daysInMonth) * 100)}%` : '0%'}
-                  </div>
-                  <span className="text-micro text-[var(--t3)] font-normal">{selectedDaysCount}/{daysInMonth}d</span>
                 </div>
               </div>
             </div>

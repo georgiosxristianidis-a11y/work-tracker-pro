@@ -47,9 +47,9 @@ export const AnalyticsScreen = ({
   const formatMonth = (key: string) => `${monthNames[Number(key.slice(5, 7)) - 1].slice(0, 3)} ${key.slice(0, 4)}`;
   const customPeriod = typeof chartPeriod === 'object' ? chartPeriod : null;
   const periodOptions: { value: 3 | 6 | 12 | 'all' | 'custom'; label: string }[] = [
-    { value: 3, label: `3 ${t('mo')}` },
-    { value: 6, label: `6 ${t('mo')}` },
-    { value: 12, label: `12 ${t('mo')}` },
+    { value: 3, label: '3m' },
+    { value: 6, label: '6m' },
+    { value: 12, label: '12m' },
     { value: 'all', label: t('All') },
     { value: 'custom', label: t('Range') }
   ];
@@ -236,31 +236,6 @@ export const AnalyticsScreen = ({
                 <span className="text-micro font-bold uppercase tracking-[0.2em] text-[var(--t3)]">{t('Monthly Activity')}</span>
                 
                 <div className="flex flex-col gap-2 w-full">
-                  <div className="flex gap-2">
-                    <div className="flex-1 flex p-1 rounded-panel apple-glass-btn">
-                      <button
-                        onClick={() => { haptic(8); setChartType('area'); }}
-                        className={`flex-1 py-1.5 text-xs font-bold rounded-control transition-all ${
-                          chartType === 'area' 
-                            ? 'apple-glass-tab bg-[var(--bg-1)]/85 text-[var(--t1)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-[var(--b)]' 
-                            : 'text-[var(--t3)] hover:text-[var(--t2)] border border-transparent'
-                        }`}
-                      >
-                        {t('Area')}
-                      </button>
-                      <button
-                        onClick={() => { haptic(8); setChartType('bar'); }}
-                        className={`flex-1 py-1.5 text-xs font-bold rounded-control transition-all ${
-                          chartType === 'bar' 
-                            ? 'apple-glass-tab bg-[var(--bg-1)]/85 text-[var(--t1)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-[var(--b)]' 
-                            : 'text-[var(--t3)] hover:text-[var(--t2)] border border-transparent'
-                        }`}
-                      >
-                        {t('Bar')}
-                      </button>
-                    </div>
-                  </div>
-
                   <div className="flex p-1 rounded-panel apple-glass-btn w-full">
                     {periodOptions.map((opt) => (
                       <button
@@ -297,6 +272,31 @@ export const AnalyticsScreen = ({
                       </select>
                     </div>
                   )}
+
+                  <div className="flex gap-2">
+                    <div className="flex-1 flex p-1 rounded-panel apple-glass-btn">
+                      <button
+                        onClick={() => { haptic(8); setChartType('area'); }}
+                        className={`flex-1 py-1.5 text-xs font-bold rounded-control transition-all ${
+                          chartType === 'area' 
+                            ? 'apple-glass-tab bg-[var(--bg-1)]/85 text-[var(--t1)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-[var(--b)]' 
+                            : 'text-[var(--t3)] hover:text-[var(--t2)] border border-transparent'
+                        }`}
+                      >
+                        {t('Area')}
+                      </button>
+                      <button
+                        onClick={() => { haptic(8); setChartType('bar'); }}
+                        className={`flex-1 py-1.5 text-xs font-bold rounded-control transition-all ${
+                          chartType === 'bar' 
+                            ? 'apple-glass-tab bg-[var(--bg-1)]/85 text-[var(--t1)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-[var(--b)]' 
+                            : 'text-[var(--t3)] hover:text-[var(--t2)] border border-transparent'
+                        }`}
+                      >
+                        {t('Bar')}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div className={`flex-1 w-full flex items-center min-h-[14rem] transition-all duration-500 ${settings.privacyMode ? 'blur-md select-none pointer-events-none' : ''}`}>

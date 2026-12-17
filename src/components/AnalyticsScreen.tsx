@@ -28,6 +28,9 @@ interface AnalyticsScreenProps {
   chartData: ChartDataItem[];
 }
 
+// AI insights are frozen by product decision; set to true to bring the buttons back.
+const AI_INSIGHT_ENABLED: boolean = false;
+
 export const AnalyticsScreen = ({
   t, aiLangOverride, setAiLangOverride, settings, haptic, generateAiInsight,
   isAiLoading, aiInsight, setAiInsight, goalPct, entries, totalHours,
@@ -51,7 +54,7 @@ export const AnalyticsScreen = ({
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-black tracking-tight text-[var(--t1)]">{t('Analytics')}</h1>
-        <div className="flex items-center gap-2">
+        {AI_INSIGHT_ENABLED && <div className="flex items-center gap-2">
           <motion.button
             whileTap={{ scale: 0.95, y: 2 }}
             transition={{ type: "spring", stiffness: 400, damping: 10 }}
@@ -75,7 +78,7 @@ export const AnalyticsScreen = ({
           >
             {isAiLoading ? <RefreshCw size={18} className="animate-spin" /> : <Sparkles size={18} />}
           </motion.button>
-        </div>
+        </div>}
       </div>
 
       <AnimatePresence>

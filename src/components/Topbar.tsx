@@ -108,7 +108,7 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
           ) : !isOnline ? (
             <div className="w-1.5 h-1.5 rounded-full bg-[var(--t3)] opacity-60" />
           ) : (
-            <div className="w-2 h-2 rounded-full bg-[var(--green)] shadow-[0_0_6px_2px_var(--green)]" />
+            <div className="w-1.5 h-1.5 rounded-full bg-[var(--green)]" />
           )}
           {showSyncText && <span className="flex flex-col min-w-0">
             <span className="lowercase text-micro font-bold tracking-wider">{strictMode ? t('offline') : isOnline ? (syncStatus === 'syncing' ? t('syncing') : t('online')) : t('offline')}</span>

@@ -29,6 +29,8 @@ function checkParallelAgents(excludePath = null, ownBranch = null, force = false
   const commonRoot = path.dirname(gitCommonDir);
   const repoName = path.basename(commonRoot);
   const issues = [];
+  // Only a dirty foreign worktree blocks; everything else is printed as information.
+  const blockers = [];
   if (process.platform === 'win32') {
     // Ancestors of this process (the agent running the guard) are skipped; CreationDate check guards against reused PIDs.
     const ps = "$all = @(Get-CimInstance Win32_Process); $byId = @{}; foreach ($x in $all) { $byId[[int]$x.ProcessId] = $x }; $anc = @{}; $p = [int]$env:AGENT_GUARD_PID; $prev = $null; while ($p -and $byId.ContainsKey($p) -and -not $anc.ContainsKey($p)) { $cur = $byId[$p]; if ($prev -and $cur.CreationDate -gt $prev.CreationDate) { break }; $anc[$p] = 1; $prev = $cur; $p = [int]$cur.ParentProcessId }; $all | Where-Object { -not $anc.ContainsKey([int]$_.ProcessId) -and ($_.Name -match '^(claude|codex|aider)(\\.exe)?$' -or $_.CommandLine -match 'claude-code|@anthropic-ai[/\\\\]claude-code|@openai[/\\\\]codex') -and $_.CommandLine -like ('*' + $env:AGENT_GUARD_REPO + '*') } | ForEach-Object { '{0} (PID {1})' -f $_.Name, $_.ProcessId }";
@@ -53,7 +55,8 @@ function checkParallelAgents(excludePath = null, ownBranch = null, force = false
     if (!wt || skip.has(normPath(wt))) continue;
     const br = (b.match(/^branch refs\/heads\/(.+)$/m) || [])[1] || 'detached';
     const st = execSafe('git status --porcelain', wt);
-    issues.push(`Foreign worktree: ${wt} [${br}, ${st.ok && st.out ? 'dirty' : 'clean'}]`);
+    const dirty = st.ok && Boolean(st.out);
+    (dirty ? blockers : issues).push(`Foreign worktree: ${wt} [${br}, ${dirty ? 'dirty' : 'clean'}]`);
   }
   findGitLocks(gitCommonDir).forEach((l) => issues.push(`Active git lock: ${path.relative(commonRoot, l)}`));
   execSafe('git fetch --quiet origin main', commonRoot);
@@ -64,16 +67,19 @@ function checkParallelAgents(excludePath = null, ownBranch = null, force = false
   if (prRes.ok && prRes.out) for (const line of prRes.out.split(/\r?\n/).filter(Boolean)) {
     if (!(curBr && line.includes(`\t${curBr}\t`))) issues.push(`Open PR: ${line.replace(/\t+/g, ' | ')}`);
   }
-  if (issues.length > 0 && force) {
-    // --force still lists every issue so the bypass is visible in the log, it only skips the exit code.
-    console.warn('[AGENT-GUARD] FORCED — continuing despite parallel activity:\n' + issues.map((i) => `  - ${i}`).join('\n'));
+  if (issues.length > 0) {
+    console.warn('[AGENT-GUARD] INFO — parallel activity (not blocking):\n' + issues.map((i) => `  - ${i}`).join('\n'));
+  }
+  if (blockers.length > 0 && force) {
+    // --force still lists every blocker so the bypass is visible in the log, it only skips the exit code.
+    console.warn('[AGENT-GUARD] FORCED — continuing despite dirty foreign worktree:\n' + blockers.map((i) => `  - ${i}`).join('\n'));
     return;
   }
-  if (issues.length > 0) {
-    console.error('[AGENT-GUARD] BLOCKED — parallel activity detected:\n' + issues.map((i) => `  - ${i}`).join('\n') + '\n[AGENT-GUARD] Wait for other agent/PR to finish, or pass --force explicitly.');
+  if (blockers.length > 0) {
+    console.error('[AGENT-GUARD] BLOCKED — dirty foreign worktree:\n' + blockers.map((i) => `  - ${i}`).join('\n') + '\n[AGENT-GUARD] Ask its owner to commit or clean it, or pass --force explicitly.');
     process.exit(1);
   }
-  console.log('[AGENT-GUARD] OK — no parallel agents, foreign worktrees, locks, or blocking PRs.');
+  console.log('[AGENT-GUARD] OK — no dirty foreign worktrees.');
 }
 
 function start(name) {

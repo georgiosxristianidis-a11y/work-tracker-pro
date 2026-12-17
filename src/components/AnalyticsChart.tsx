@@ -18,8 +18,6 @@ import { formatMoney } from '../lib/utils';
 export interface ChartDataItem {
   month: string;
   earnings: number;
-  hours: number;
-  velocity: number;
   [key: string]: string | number;
 }
 
@@ -29,7 +27,6 @@ export interface AnalyticsChartProps {
   goal?: number;
   t: (key: string) => string;
   chartType?: 'area' | 'bar';
-  chartMetric?: 'earnings' | 'hours' | 'velocity';
   privacyMode?: boolean;
 }
 
@@ -38,7 +35,6 @@ interface CustomTooltipProps {
   payload?: Array<{ value: number; dataKey: string; payload: ChartDataItem }>;
   label?: string;
   curSym: string;
-  chartMetric: 'earnings' | 'hours' | 'velocity';
   privacyMode?: boolean;
   t: (key: string) => string;
 }
@@ -48,7 +44,6 @@ const CustomChartTooltip: React.FC<CustomTooltipProps> = ({
   payload,
   label,
   curSym,
-  chartMetric,
   privacyMode,
   t
 }) => {
@@ -56,19 +51,8 @@ const CustomChartTooltip: React.FC<CustomTooltipProps> = ({
   const item = payload[0];
   const value = Number(item.value || 0);
 
-  const formattedValue =
-    chartMetric === 'earnings'
-      ? `${curSym}${formatMoney(value)}`
-      : chartMetric === 'velocity'
-      ? `${value.toFixed(1)} h/d`
-      : `${value} h`;
-
-  const labelMetric =
-    chartMetric === 'earnings'
-      ? t('Earned')
-      : chartMetric === 'velocity'
-      ? t('Velocity')
-      : t('Hours');
+  const formattedValue = `${curSym}${formatMoney(value)}`;
+  const labelMetric = t('Earned');
 
   return (
     <div className="rounded-2xl border border-[var(--b)] bg-[var(--bg-1)]/95 backdrop-blur-md px-3.5 py-2 shadow-xl min-w-[124px] pointer-events-none select-none">
@@ -80,7 +64,7 @@ const CustomChartTooltip: React.FC<CustomTooltipProps> = ({
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--a)] shrink-0 shadow-[0_0_6px_var(--a)]" />
           <span className="text-xs text-[var(--t2)] font-semibold">{labelMetric}:</span>
         </div>
-        <span className={`text-sm font-black tabular-nums text-[var(--t1)] transition-all duration-300 ${chartMetric === 'earnings' && privacyMode ? 'blur-sm select-none opacity-30' : ''}`}>
+        <span className={`text-sm font-black tabular-nums text-[var(--t1)] transition-all duration-300 ${privacyMode ? 'blur-sm select-none opacity-30' : ''}`}>
           {formattedValue}
         </span>
       </div>
@@ -94,7 +78,6 @@ export default function AnalyticsChart({
   goal,
   t,
   chartType = 'area',
-  chartMetric = 'earnings',
   privacyMode = false
 }: AnalyticsChartProps) {
   const [zoom, setZoom] = useState(1);
@@ -199,20 +182,14 @@ export default function AnalyticsChart({
                   axisLine={false}
                   tickLine={false}
                   tick={{ fontSize: 10, fill: 'var(--t3)', fontWeight: 600 }}
-                  tickFormatter={(val) =>
-                    chartMetric === 'earnings'
-                      ? (privacyMode ? '••••' : `${curSym}${val}`)
-                      : chartMetric === 'velocity'
-                      ? `${val}h/d`
-                      : `${val}h`
-                  }
+                  tickFormatter={(val) => (privacyMode ? '••••' : `${curSym}${val}`)}
                 />
                 <Tooltip
                   cursor={{ stroke: 'var(--a)', strokeWidth: 1, strokeDasharray: '3 3', opacity: 0.6 }}
-                  content={<CustomChartTooltip curSym={curSym} chartMetric={chartMetric} privacyMode={privacyMode} t={t} />}
+                  content={<CustomChartTooltip curSym={curSym} privacyMode={privacyMode} t={t} />}
                   isAnimationActive={false}
                 />
-                {chartMetric === 'earnings' && Boolean(goal && goal > 0) && (
+                {Boolean(goal && goal > 0) && (
                   <ReferenceLine
                     y={goal}
                     stroke="var(--a)"
@@ -223,7 +200,7 @@ export default function AnalyticsChart({
                 )}
                 <Area
                   type="monotone"
-                  dataKey={chartMetric}
+                  dataKey="earnings"
                   stroke="var(--a)"
                   strokeWidth={2.5}
                   fillOpacity={1}
@@ -252,20 +229,14 @@ export default function AnalyticsChart({
                   axisLine={false}
                   tickLine={false}
                   tick={{ fontSize: 10, fill: 'var(--t3)', fontWeight: 600 }}
-                  tickFormatter={(val) =>
-                    chartMetric === 'earnings'
-                      ? (privacyMode ? '••••' : `${curSym}${val}`)
-                      : chartMetric === 'velocity'
-                      ? `${val}h/d`
-                      : `${val}h`
-                  }
+                  tickFormatter={(val) => (privacyMode ? '••••' : `${curSym}${val}`)}
                 />
                 <Tooltip
                   cursor={{ fill: 'var(--b)', opacity: 0.3 }}
-                  content={<CustomChartTooltip curSym={curSym} chartMetric={chartMetric} privacyMode={privacyMode} t={t} />}
+                  content={<CustomChartTooltip curSym={curSym} privacyMode={privacyMode} t={t} />}
                   isAnimationActive={false}
                 />
-                {chartMetric === 'earnings' && Boolean(goal && goal > 0) && (
+                {Boolean(goal && goal > 0) && (
                   <ReferenceLine
                     y={goal}
                     stroke="var(--a)"
@@ -274,24 +245,12 @@ export default function AnalyticsChart({
                     label={{ value: `${t('Goal')}: ${privacyMode ? '••••' : `${curSym}${formatMoney(goal || 0)}`}`, position: 'insideTopRight', fill: 'var(--a)', fontSize: 10, fontWeight: 700 }}
                   />
                 )}
-                <Bar dataKey={chartMetric} radius={[6, 6, 0, 0]}>
+                <Bar dataKey="earnings" radius={[6, 6, 0, 0]}>
                   {chartData.map((entry: ChartDataItem, index: number) => (
                     <Cell
                       key={`cell-${index}`}
-                      fill={
-                        chartMetric === 'earnings'
-                          ? entry.earnings >= (goal || 0)
-                            ? 'var(--a)'
-                            : 'var(--b)'
-                          : 'var(--a)'
-                      }
-                      opacity={
-                        chartMetric === 'earnings'
-                          ? entry.earnings >= (goal || 0)
-                            ? 1
-                            : 0.6
-                          : 0.85
-                      }
+                      fill={entry.earnings >= (goal || 0) ? 'var(--a)' : 'var(--b)'}
+                      opacity={entry.earnings >= (goal || 0) ? 1 : 0.6}
                     />
                   ))}
                 </Bar>

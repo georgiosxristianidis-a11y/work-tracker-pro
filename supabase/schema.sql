@@ -99,6 +99,17 @@ begin
     raise exception 'pairing code expired or invalid';
   end if;
   if v_owner <> v_uid then
+    -- Google recovery resolves through this uid or a member's link: moving either under
+    -- another owner would make sign-in return someone else's data.
+    if not exists (
+      select 1 from public.device_links dl where dl.member_uid = v_uid and dl.owner_uid = v_owner
+    ) and exists (
+      select 1 from auth.users u
+      where u.is_anonymous is not true
+        and (u.id = v_uid or u.id in (select dl.member_uid from public.device_links dl where dl.owner_uid = v_uid))
+    ) then
+      raise exception 'linked account cannot join another owner';
+    end if;
     insert into public.device_links (member_uid, owner_uid)
     values (v_uid, v_owner)
     on conflict (member_uid) do update set owner_uid = excluded.owner_uid;

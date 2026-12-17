@@ -34,6 +34,10 @@ interface UseDevicePairingProps {
   t?: (key: string) => string;
 }
 
+// Raised by claim_pairing_code (supabase/schema.sql).
+const linkedAccountError = 'linked account cannot join another owner';
+const linkedAccountMessage = 'This device is tied to a Google account and cannot join another device. Show the code here and enter it on the other device.';
+
 export const useDevicePairing = ({
   getDeviceId,
   loadEntries,
@@ -285,7 +289,9 @@ export const useDevicePairing = ({
             p_code: payload.code
           });
           if (claimErr || typeof claimedOwner !== 'string' || !claimedOwner) {
-            throw new Error(claimErr?.message || tr('Pairing code expired or invalid.'));
+            throw new Error(claimErr?.message?.includes(linkedAccountError)
+              ? tr(linkedAccountMessage)
+              : claimErr?.message || tr('Pairing code expired or invalid.'));
           }
           if (claimedOwner !== payload.uid) {
             throw new Error('Pairing code owner mismatch');
@@ -453,7 +459,7 @@ export const useDevicePairing = ({
     if (!uid) throw new Error(tr('Pairing code not found or timed out.'));
     const { data: claimedOwner, error: claimErr } = await client.rpc('claim_pairing_code', { p_code: code });
     if (claimErr || typeof claimedOwner !== 'string' || !claimedOwner) {
-      throw new Error(tr('Pairing code not found or timed out.'));
+      throw new Error(tr(claimErr?.message?.includes(linkedAccountError) ? linkedAccountMessage : 'Pairing code not found or timed out.'));
     }
     claimedCodesRef.current.set(code, claimedOwner);
     return { v: 1, t: Date.now(), uid: claimedOwner, code };

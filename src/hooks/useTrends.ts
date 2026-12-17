@@ -1,14 +1,29 @@
 import { useMemo, useCallback } from 'react';
 import { Entry } from '../lib/db';
 import { calcEarnings as computeEarnings } from '../lib/calculator';
+import { shiftMonth } from '../lib/utils';
 import { AppSettings, MONTH_NAMES, MONTH_NAMES_RUS, MONTH_NAMES_GR } from '../constants';
+
+/** Last N months, every stored month, or an inclusive custom range of 'YYYY-MM' keys. */
+export type ChartPeriod = 3 | 6 | 12 | 'all' | { from: string; to: string };
+
+const toMonthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/** Inclusive list of 'YYYY-MM' keys from `from` to `to`. */
+const listMonths = (from: string, to: string): string[] => {
+  const keys: string[] = [];
+  for (let d = new Date(Number(from.slice(0, 4)), Number(from.slice(5, 7)) - 1, 1); toMonthKey(d) <= to; d = shiftMonth(d, 1)) {
+    keys.push(toMonthKey(d));
+  }
+  return keys;
+};
 
 export function useTrends(
   entries: Entry[],
   historyEntries: Entry[],
   settings: AppSettings,
   viewDate: Date,
-  chartPeriod: number
+  chartPeriod: ChartPeriod
 ) {
   const { rate, overtime, normal } = settings;
   const calcEarnings = useCallback((hours: number) => {
@@ -26,50 +41,54 @@ export function useTrends(
     ? Math.min(100, Math.max(0, Math.round(((totalEarned || 0) / settings.goal) * 100))) 
     : 0;
 
+  const lastMonth = toMonthKey(viewDate);
+
+  // Months from the earliest stored entry up to the viewed month; feeds "All time" and the custom range pickers.
+  const availableMonths = useMemo(() => {
+    const earliest = historyEntries.reduce((min, e) => (e.date < min ? e.date : min), lastMonth).slice(0, 7);
+    return listMonths(earliest, lastMonth);
+  }, [historyEntries, lastMonth]);
+
   const chartData = useMemo(() => {
     const monthNames = settings.language === 'RUS' ? MONTH_NAMES_RUS
       : settings.language === 'GR' ? MONTH_NAMES_GR
       : MONTH_NAMES;
-    const months: {
-      month: string; fullMonth: string; earnings: number;
-      hours: number; daysWorked: number; velocity: number; goal: number;
-    }[] = [];
-    const count = chartPeriod - 1;
-    for (let i = count; i >= 0; i--) {
-      const d = new Date(viewDate.getFullYear(), viewDate.getMonth() - i, 1);
-      const mStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      months.push({
-        month: monthNames[d.getMonth()].slice(0, 3),
-        fullMonth: mStr,
-        earnings: 0,
-        hours: 0,
-        daysWorked: 0,
-        velocity: 0,
-        goal: settings.goal || 0
-      });
+    let keys: string[];
+    if (chartPeriod === 'all') {
+      keys = availableMonths;
+    } else if (typeof chartPeriod === 'number') {
+      keys = listMonths(toMonthKey(shiftMonth(viewDate, -(chartPeriod - 1))), lastMonth);
+    } else {
+      keys = chartPeriod.from <= chartPeriod.to
+        ? listMonths(chartPeriod.from, chartPeriod.to)
+        : listMonths(chartPeriod.to, chartPeriod.from);
     }
-    
+    const showYear = keys.length > 12;
+    const months = keys.map((key) => {
+      const name = monthNames[Number(key.slice(5, 7)) - 1].slice(0, 3);
+      return {
+        month: showYear ? `${name} '${key.slice(2, 4)}` : name,
+        fullMonth: key,
+        earnings: 0,
+        goal: settings.goal || 0
+      };
+    });
+    const byMonth = new Map(months.map((m) => [m.fullMonth, m]));
+
     historyEntries.forEach(e => {
-      const m = months.find(m => m.fullMonth === e.date.slice(0, 7));
-      if (m) {
-        m.earnings += calcEarnings(e.hours) || 0;
-        m.hours += e.hours || 0;
-        if (e.hours > 0) m.daysWorked += 1;
-      }
+      const m = byMonth.get(e.date.slice(0, 7));
+      if (m) m.earnings += calcEarnings(e.hours) || 0;
     });
 
-    months.forEach(m => {
-      m.velocity = m.daysWorked > 0 ? Number((m.hours / m.daysWorked).toFixed(1)) : 0;
-    });
-    
     return months;
-  }, [historyEntries, viewDate, settings.goal, settings.language, calcEarnings, chartPeriod]);
+  }, [historyEntries, viewDate, lastMonth, availableMonths, settings.goal, settings.language, calcEarnings, chartPeriod]);
 
   return {
     calcEarnings,
     totalEarned,
     totalHours,
     goalPct,
-    chartData
+    chartData,
+    availableMonths
   };
 }

@@ -7,6 +7,7 @@ import { CountingNumber } from './CountingNumber';
 
 import { lazyWithRetry } from './OfflineFallbackBoundary';
 import type { ChartDataItem } from './AnalyticsChart';
+import type { ChartPeriod } from '../hooks/useTrends';
 const AnalyticsChart = lazyWithRetry(() => import('./AnalyticsChart'));
 
 interface AnalyticsScreenProps {
@@ -23,9 +24,10 @@ interface AnalyticsScreenProps {
   entries: Entry[];
   totalHours: number;
   curSym: string;
-  chartPeriod: 6 | 12;
-  setChartPeriod: React.Dispatch<React.SetStateAction<6 | 12>>;
+  chartPeriod: ChartPeriod;
+  setChartPeriod: React.Dispatch<React.SetStateAction<ChartPeriod>>;
   chartData: ChartDataItem[];
+  availableMonths: string[];
 }
 
 // AI insights are frozen by product decision; set to true to bring the buttons back.
@@ -34,21 +36,37 @@ const AI_INSIGHT_ENABLED: boolean = false;
 export const AnalyticsScreen = ({
   t, aiLangOverride, setAiLangOverride, settings, haptic, generateAiInsight,
   isAiLoading, aiInsight, setAiInsight, goalPct, entries, totalHours,
-  curSym, chartPeriod, setChartPeriod, chartData
+  curSym, chartPeriod, setChartPeriod, chartData, availableMonths
 }: AnalyticsScreenProps) => {
   const [widgetIdx, setWidgetIdx] = useState(0);
   const [chartType, setChartType] = useState<'area' | 'bar'>('area');
-  const [chartMetric, setChartMetric] = useState<'earnings' | 'hours' | 'velocity'>('earnings');
 
-  const currentMonthData = chartData && chartData.length > 0 ? chartData[chartData.length - 1] : null;
-  const prevMonthData = chartData && chartData.length > 1 ? chartData[chartData.length - 2] : null;
-  
-  const currentVelocity = currentMonthData ? currentMonthData.velocity : 0;
-  const prevVelocity = prevMonthData ? prevMonthData.velocity : 0;
-  
-  const velocityTrend = prevVelocity > 0 
-    ? Math.round(((currentVelocity - prevVelocity) / prevVelocity) * 100) 
-    : (currentVelocity > 0 ? 100 : 0);
+  const monthNames = settings.language === 'RUS' ? MONTH_NAMES_RUS
+    : settings.language === 'GR' ? MONTH_NAMES_GR
+    : MONTH_NAMES;
+  const formatMonth = (key: string) => `${monthNames[Number(key.slice(5, 7)) - 1].slice(0, 3)} ${key.slice(0, 4)}`;
+  const customPeriod = typeof chartPeriod === 'object' ? chartPeriod : null;
+  const periodOptions: { value: 3 | 6 | 12 | 'all' | 'custom'; label: string }[] = [
+    { value: 3, label: `3 ${t('mo')}` },
+    { value: 6, label: `6 ${t('mo')}` },
+    { value: 12, label: `12 ${t('mo')}` },
+    { value: 'all', label: t('All') },
+    { value: 'custom', label: t('Range') }
+  ];
+  const selectPeriod = (value: 3 | 6 | 12 | 'all' | 'custom') => {
+    if (value !== 'custom') return setChartPeriod(value);
+    if (customPeriod) return;
+    setChartPeriod({
+      from: availableMonths[Math.max(0, availableMonths.length - 6)],
+      to: availableMonths[availableMonths.length - 1]
+    });
+  };
+  const segmentClass = (active: boolean) => `flex-1 py-1.5 text-xs font-bold rounded-control transition-all ${
+    active
+      ? 'apple-glass-tab bg-[var(--bg-1)]/85 text-[var(--t1)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-[var(--b)]'
+      : 'text-[var(--t3)] hover:text-[var(--t2)] border border-transparent'
+  }`;
+  const monthSelectClass = 'flex-1 min-w-0 px-3 py-2 text-xs font-bold rounded-control apple-glass-btn bg-transparent text-[var(--t1)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--a)]';
 
   return (
     <div className="space-y-6">
@@ -120,7 +138,7 @@ export const AnalyticsScreen = ({
           onDragEnd={(e, { offset, velocity }) => {
             if (offset.x < -30 || velocity.x < -300) {
               haptic(10);
-              setWidgetIdx(w => Math.min(3, w + 1));
+              setWidgetIdx(w => Math.min(2, w + 1));
             } else if (offset.x > 30 || velocity.x > 300) {
               haptic(10);
               setWidgetIdx(w => Math.max(0, w - 1));
@@ -134,6 +152,7 @@ export const AnalyticsScreen = ({
             <div className="h-full p-8 rounded-card apple-glass-panel flex flex-col items-center justify-between gap-6 relative overflow-hidden">
               
               <div className="relative w-48 h-48 flex items-center justify-center shrink-0">
+                <div aria-hidden="true" className="absolute inset-6 rounded-full bg-[var(--a)] opacity-[0.12] blur-3xl pointer-events-none" />
                 <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 192 192">
                   <defs>
                     <filter id="goalRingGlow" x="-20%" y="-20%" width="140%" height="140%">
@@ -220,40 +239,6 @@ export const AnalyticsScreen = ({
                   <div className="flex gap-2">
                     <div className="flex-1 flex p-1 rounded-panel apple-glass-btn">
                       <button
-                        onClick={() => { haptic(8); setChartMetric('earnings'); }}
-                        className={`flex-1 py-1.5 text-xs font-bold rounded-control transition-all ${
-                          chartMetric === 'earnings' 
-                            ? 'apple-glass-tab bg-[var(--bg-1)]/85 text-[var(--t1)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-[var(--b)]' 
-                            : 'text-[var(--t3)] hover:text-[var(--t2)] border border-transparent'
-                        }`}
-                      >
-                        {t('Earnings')}
-                      </button>
-                      <button
-                        onClick={() => { haptic(8); setChartMetric('hours'); }}
-                        className={`flex-1 py-1.5 text-xs font-bold rounded-control transition-all ${
-                          chartMetric === 'hours' 
-                            ? 'apple-glass-tab bg-[var(--bg-1)]/85 text-[var(--t1)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-[var(--b)]' 
-                            : 'text-[var(--t3)] hover:text-[var(--t2)] border border-transparent'
-                        }`}
-                      >
-                        {t('Hours')}
-                      </button>
-                      <button
-                        onClick={() => { haptic(8); setChartMetric('velocity'); }}
-                        className={`flex-1 py-1.5 text-xs font-bold rounded-control transition-all ${
-                          chartMetric === 'velocity' 
-                            ? 'apple-glass-tab bg-[var(--bg-1)]/85 text-[var(--t1)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-[var(--b)]' 
-                            : 'text-[var(--t3)] hover:text-[var(--t2)] border border-transparent'
-                        }`}
-                        title={t('Avg Hours/Day')}
-                      >
-                        {t('Velocity')}
-                      </button>
-                    </div>
-
-                    <div className="flex-1 flex p-1 rounded-panel apple-glass-btn">
-                      <button
                         onClick={() => { haptic(8); setChartType('area'); }}
                         className={`flex-1 py-1.5 text-xs font-bold rounded-control transition-all ${
                           chartType === 'area' 
@@ -277,29 +262,47 @@ export const AnalyticsScreen = ({
                   </div>
 
                   <div className="flex p-1 rounded-panel apple-glass-btn w-full">
-                    {[6, 12].map((p) => (
+                    {periodOptions.map((opt) => (
                       <button
-                        key={p}
-                        onClick={() => {
-                          haptic(10);
-                          setChartPeriod(p as 6 | 12);
-                        }}
-                        className={`flex-1 py-1.5 text-xs font-bold rounded-control transition-all ${
-                          chartPeriod === p 
-                            ? 'apple-glass-tab bg-[var(--bg-1)]/85 text-[var(--t1)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-[var(--b)]' 
-                            : 'text-[var(--t3)] hover:text-[var(--t2)] border border-transparent'
-                        }`}
+                        key={opt.value}
+                        onClick={() => { haptic(10); selectPeriod(opt.value); }}
+                        className={segmentClass(opt.value === 'custom' ? customPeriod !== null : chartPeriod === opt.value)}
                       >
-                        {p} {t('Months')}
+                        {opt.label}
                       </button>
                     ))}
                   </div>
+
+                  {customPeriod && (
+                    <div className="flex items-center gap-2 w-full">
+                      <select
+                        aria-label={t('From')}
+                        value={customPeriod.from}
+                        onChange={(e) => {
+                          const from = e.target.value;
+                          setChartPeriod({ from, to: customPeriod.to < from ? from : customPeriod.to });
+                        }}
+                        className={monthSelectClass}
+                      >
+                        {availableMonths.map((m) => <option key={m} value={m}>{formatMonth(m)}</option>)}
+                      </select>
+                      <span aria-hidden="true" className="text-xs font-bold text-[var(--t3)]">-</span>
+                      <select
+                        aria-label={t('To')}
+                        value={customPeriod.to}
+                        onChange={(e) => setChartPeriod({ from: customPeriod.from, to: e.target.value })}
+                        className={monthSelectClass}
+                      >
+                        {availableMonths.filter((m) => m >= customPeriod.from).map((m) => <option key={m} value={m}>{formatMonth(m)}</option>)}
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
-              <div className={`flex-1 w-full flex items-center min-h-[14rem] transition-all duration-500 ${settings.privacyMode && chartMetric === 'earnings' ? 'blur-md select-none pointer-events-none' : ''}`}>
+              <div className={`flex-1 w-full flex items-center min-h-[14rem] transition-all duration-500 ${settings.privacyMode ? 'blur-md select-none pointer-events-none' : ''}`}>
                 <div className="w-full h-56">
                   <Suspense fallback={<div className="w-full h-full flex flex-col items-center justify-center animate-pulse"><div className="w-5 h-5 border-2 border-[var(--a)] border-t-transparent rounded-full animate-spin"></div></div>}>
-                    <AnalyticsChart chartData={chartData} curSym={curSym} goal={settings.goal} t={t} chartType={chartType} chartMetric={chartMetric} privacyMode={settings.privacyMode} />
+                    <AnalyticsChart chartData={chartData} curSym={curSym} goal={settings.goal} t={t} chartType={chartType} privacyMode={settings.privacyMode} />
                   </Suspense>
                 </div>
               </div>
@@ -354,41 +357,6 @@ export const AnalyticsScreen = ({
             </div>
           </div>
 
-          {/* Slide 3: Work Velocity */}
-          <div className="w-full flex-shrink-0 px-1">
-            <div className="h-full p-8 rounded-card apple-glass-panel flex flex-col items-center justify-center gap-6 relative overflow-hidden">
-              <div className="flex flex-col items-center gap-2 relative z-10">
-                <span className="text-micro font-bold uppercase tracking-[0.2em] text-[var(--t3)]">{t('Work Velocity')}</span>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-6xl font-black tracking-tighter text-[var(--t1)] tabular-nums">{currentVelocity}</span>
-                  <span className="text-sm font-bold text-[var(--t3)]">h/d</span>
-                </div>
-                <span className="text-xs font-medium text-[var(--t2)]">{t('Average hours per active day')}</span>
-              </div>
-              
-              <div className="flex w-full items-center justify-between pt-6 border-t border-[var(--b)] z-10">
-                <div className="flex flex-col">
-                  <span className="text-micro font-bold uppercase tracking-widest text-[var(--t3)] mb-0.5">{t('Previous Month')}</span>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-black text-[var(--t2)] tabular-nums">{prevVelocity}</span>
-                    <span className="text-xs font-bold text-[var(--t3)]">h/d</span>
-                  </div>
-                </div>
-                
-                <div className="flex flex-col items-end">
-                  <span className="text-micro font-bold uppercase tracking-widest text-[var(--t3)] mb-0.5">{t('Trend')}</span>
-                  <div className={`px-2.5 py-1 rounded-md text-sm font-black tabular-nums flex items-center gap-1 ${velocityTrend > 0 ? 'bg-[var(--green)]/15 text-[var(--green)] border border-[var(--green)]/30' : velocityTrend < 0 ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30' : 'bg-[var(--b)] text-[var(--t2)]'}`}>
-                    {velocityTrend > 0 ? '+' : ''}{velocityTrend}%
-                  </div>
-                </div>
-              </div>
-              
-              {/* Background Decoration */}
-              <svg className="absolute -bottom-10 -right-10 w-48 h-48 text-[var(--b)] opacity-20 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-              </svg>
-            </div>
-          </div>
         </motion.div>
 
         {/* Carousel Indicators */}
@@ -407,11 +375,6 @@ export const AnalyticsScreen = ({
             onClick={() => { haptic(5); setWidgetIdx(2); }} 
             className={`transition-all duration-300 rounded-full h-1.5 ${widgetIdx === 2 ? 'w-4 bg-[var(--t1)]' : 'w-1.5 bg-[var(--b)]'}`} 
             aria-label={t('Slide 3')}
-          />
-          <button 
-            onClick={() => { haptic(5); setWidgetIdx(3); }} 
-            className={`transition-all duration-300 rounded-full h-1.5 ${widgetIdx === 3 ? 'w-4 bg-[var(--t1)]' : 'w-1.5 bg-[var(--b)]'}`} 
-            aria-label={t('Slide 4')}
           />
         </div>
       </div>

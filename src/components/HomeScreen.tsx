@@ -11,6 +11,7 @@ import { useCelebration } from '../hooks/useCelebration';
 import { RollingNumber } from './RollingNumber';
 import { DynamicHeroCapsule } from './DynamicHeroCapsule';
 import type { ChartDataItem } from './AnalyticsChart';
+import type { SmartFillPreview } from '../hooks/useQuickFill';
 
 interface HomeScreenProps {
   viewDate: Date;
@@ -29,7 +30,9 @@ interface HomeScreenProps {
   deleteEntry?: (date: string) => Promise<void>;
   haptic?: (pattern: number | number[]) => void;
   chartData?: ChartDataItem[];
-  openQuickFill?: () => void;
+  smartFillPreview: SmartFillPreview;
+  onSmartFill: () => void;
+  onLogDay: (date: string) => void;
 }
 
 export const HomeScreen = ({
@@ -49,7 +52,9 @@ export const HomeScreen = ({
   deleteEntry,
   haptic,
   chartData,
-  openQuickFill
+  smartFillPreview,
+  onSmartFill,
+  onLogDay
 }: HomeScreenProps) => {
 
   const overtime = React.useMemo(() => entries.reduce((s, e) => s + Math.max(0, e.hours - settings.normal), 0), [entries, settings.normal]);
@@ -102,10 +107,9 @@ export const HomeScreen = ({
 
       <div className="px-1">
         <DynamicHeroCapsule
-          onStartShift={() => { if (haptic) haptic(10); setScreen('calendar'); }}
-          onOpenAnalytics={() => { if (haptic) haptic(10); setScreen('chart'); }}
-          onOpenQuickFill={openQuickFill || (() => {})}
-          onOpenTimesheet={() => { if (haptic) haptic(10); setScreen('total'); }}
+          preview={smartFillPreview}
+          onLogDay={onLogDay}
+          onFillDays={onSmartFill}
           t={t}
           haptic={haptic}
         />

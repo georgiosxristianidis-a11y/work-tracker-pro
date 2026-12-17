@@ -493,7 +493,9 @@ export default function App() {
                     deleteEntry={deleteEntry}
                     haptic={h}
                     chartData={chartData}
-                    openQuickFill={handleOpenQuickFill}
+                    smartFillPreview={smartFillPreview}
+                    onSmartFill={() => { void smartFillUpToDay(); }}
+                    onLogDay={setEditorDate}
                   />
                 )}
                 {screen === 'calendar' && (

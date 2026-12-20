@@ -1,24 +1,18 @@
-# TASK HANDOFF: claude/flat-online-dot
-- **Timestamp**: 2026-12-17T18:29:56.770Z
-- **Branch**: claude/flat-online-dot
-- **Last Commit**: a5195a7 style(home): monthly summary focuses on one centered earnings figure
-- **Gate Status**: PASS (TypeScript + Build OK)
+# TASK HANDOFF: delivery-gate-unconditional & phase-0-triage
+- **Timestamp**: 2026-12-20T23:45:00Z
+- **Version**: 0.1.92
+- **Last Merge**: 9c34ec7 `ci(gate): run the gate job unconditionally (#71)` (prod on `9c34ec7`)
+- **Gate Status**: PASS (`npm run gate` exit 0, `main` CI green, Production deploy verified)
 
-## Changed Files (git status -s)
-```
-?? .claude/
-```
+## Done
+- Merged PR #71 (`claude/delivery-gate-unconditional` -> `main`, squash `9c34ec7`): removed redundant `if:` condition from `jobs.gate` in `.github/workflows/ci.yml` so required status check always runs.
+- Completed Phase 0.1 read-only triage of remaining `worktree/*` branches:
+  - `worktree/agent-guard` (`b4b96ed`) === PR #53 (`6fd26cc`) — safe to delete.
+  - `worktree/fix-manual-pairing` (`c7da355`) === PR #52 (`bc9c3c8`) — safe to delete.
+  - `worktree/pairing-sync-owner` (`bbf32ec`) === PR #55 (`2665239`) — safe to delete.
+- Removed temporary `.worktrees/delivery-gate-unconditional` and branch `claude/delivery-gate-unconditional`.
 
-## State
-- PR 68 (`claude/flat-online-dot` -> main) open, CI pending, merge only on owner OK.
-  4 commits: flat online dot, Workspace card (Log today / Fill N days / All set), summary cleanup, centered earnings.
-- Not checked visually: Workspace states "Log today" and "All set".
-- Missing RU/GR strings: Today, Log today, All set, Not logged yet, Every workday is logged.
-- Analytics redesign lives in session "Analytics: убрать Hours/Velocity, периоды 3M/All/свой":
-  waits for owner on plan (5 files, ~120 lines), Work Velocity card (A remove / B keep) and where to branch
-  (A separate worktree from origin/main, B on top of PR 68). Includes goal-ring glow (opacity 0.12, blur-3xl).
-
-## Next Action
-- [ ] Owner: answer the Analytics session (plan, Work Velocity, branch)
-- [ ] Watch PR 68 CI, merge on owner OK
-- [ ] Add RU/GR translations for the new Workspace strings
+## Open Tails / Next Action
+- [ ] Phase 0 cleanup: delete verified merged `.worktrees/*`, `.claude/worktrees/*`, and stale `worktree/*` / `claude/*` branches (`origin/worktree/gate-and-recovery` -> PR #48 `32cd980`).
+- [ ] Visual check of Home Workspace states (`Log today`, `All set`).
+- [ ] Verify/add RU & GR translations for Home Workspace strings (`Today`, `Log today`, `All set`, `Not logged yet`, `Every workday is logged`).

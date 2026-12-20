@@ -11,7 +11,7 @@ import { HomeScreen } from './components/HomeScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { useSupabaseSync } from './hooks/useSupabaseSync';
 import { useAiInsight } from './hooks/useAiInsight';
-import { useTrends } from './hooks/useTrends';
+import { useTrends, type ChartPeriod } from './hooks/useTrends';
 import { useQuickFill } from './hooks/useQuickFill';
 import { useTranslation } from './hooks/useTranslation';
 import { useToast } from './hooks/useToast';
@@ -90,7 +90,7 @@ export default function App() {
     }))
   );
 
-  const [chartPeriod, setChartPeriod] = useState<6 | 12>(6);
+  const [chartPeriod, setChartPeriod] = useState<ChartPeriod>(6);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const isEditorOpen = useAppStore(s => s.editorDate !== null);
   const [openedModals, setOpenedModals] = useState({ qf: false, ed: false, pair: false });
@@ -210,7 +210,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [isAuthReady]);
 
-  const { calcEarnings, totalEarned, totalHours, goalPct, chartData } = useTrends(
+  const { calcEarnings, totalEarned, totalHours, goalPct, chartData, availableMonths } = useTrends(
     entries,
     allEntries,
     settings,
@@ -493,7 +493,9 @@ export default function App() {
                     deleteEntry={deleteEntry}
                     haptic={h}
                     chartData={chartData}
-                    openQuickFill={handleOpenQuickFill}
+                    smartFillPreview={smartFillPreview}
+                    onSmartFill={() => { void smartFillUpToDay(); }}
+                    onLogDay={setEditorDate}
                   />
                 )}
                 {screen === 'calendar' && (
@@ -540,6 +542,7 @@ export default function App() {
                       chartPeriod={chartPeriod}
                       setChartPeriod={setChartPeriod}
                       chartData={chartData}
+                      availableMonths={availableMonths}
                     />
                   </OfflineFallbackBoundary>
                 )}

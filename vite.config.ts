@@ -20,6 +20,22 @@ function watchPackageJson(): Plugin {
   };
 }
 
+// Emits /version.json so a deploy can be matched to the exact commit it was built from.
+function emitVersionFile(version: string): Plugin {
+  const commit = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || '';
+  return {
+    name: 'emit-version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({ version, commit }) + '\n',
+      });
+    },
+  };
+}
+
 function preloadEpilogueFont(): Plugin {
   return {
     name: 'preload-epilogue-font',
@@ -60,6 +76,7 @@ export default defineConfig(() => {
       tailwindcss(),
       preloadEpilogueFont(),
       watchPackageJson(),
+      emitVersionFile(pkg.version),
       VitePWA({
         registerType: 'autoUpdate',
         workbox: {

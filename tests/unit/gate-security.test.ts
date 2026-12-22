@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,17 +9,25 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const {
+  checkBackdropCss,
+  checkDiff,
   scanTextForSecrets,
   checkSqlContent,
   decodeJwtRole,
   checkBundleBudget,
   MAX_INDEX_JS_GZIP_KB,
 } = require('../../scripts/gate.cjs') as {
+  checkBackdropCss: (assetsDir?: string) => { ok: boolean; message?: string };
+  checkDiff: (rootDir?: string, argvList?: string[]) => { ok: boolean; filesCount: number; lineDiff: number; message: string };
   scanTextForSecrets: (text: string, label: string, opts?: { checkFallbacks?: boolean }) => string[];
   checkSqlContent: (sql: string, label: string) => string[];
   decodeJwtRole: (token: string) => string | null;
   checkBundleBudget: (assetsDir?: string) => { ok: boolean; indexKb?: number; vendorReactKb?: number; message?: string };
   MAX_INDEX_JS_GZIP_KB: number;
+};
+const { classOf, extractBlockedIssues } = require('../../scripts/finish.cjs') as {
+  classOf: (filePath: string) => string;
+  extractBlockedIssues: (output: string) => string[];
 };
 
 function makeFakeJwt(payload: Record<string, unknown>): string {
@@ -142,4 +151,88 @@ test('gate bundle budget - passes within gzip ceilings and rejects missing or bl
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('gate backdrop css - allows secondary 0/0 css chunk, @supports, and --tw custom props; rejects empty dir, mismatch, or wrong order', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-backdrop-gate-'));
+  try {
+    assert.equal(checkBackdropCss(tmpDir).ok, false, 'empty assets dir without CSS must fail');
+
+    fs.writeFileSync(path.join(tmpDir, 'fonts.css'), '@font-face{font-family:Epilogue;}');
+    assert.equal(checkBackdropCss(tmpDir).ok, false, 'all-zero css chunks without any -webkit-backdrop-filter must fail');
+
+    fs.writeFileSync(
+      path.join(tmpDir, 'index.css'),
+      ':root{--tw-backdrop-filter:blur(4px)}@supports (backdrop-filter:blur(1px)){.glass{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}'
+    );
+    assert.equal(checkBackdropCss(tmpDir).ok, true);
+
+    fs.writeFileSync(
+      path.join(tmpDir, 'index.css'),
+      '@supports (backdrop-filter:blur(1px)){.bypass{-webkit-backdrop-filter:blur(12px)}}'
+    );
+    assert.equal(checkBackdropCss(tmpDir).ok, false, '@supports header must not balance missing backdrop-filter inside rule');
+
+    fs.writeFileSync(
+      path.join(tmpDir, 'index.css'),
+      '.bad{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}'
+    );
+    assert.equal(checkBackdropCss(tmpDir).ok, false);
+
+    fs.writeFileSync(path.join(tmpDir, 'index.css'), '.unpaired{backdrop-filter:blur(12px)}');
+    assert.equal(checkBackdropCss(tmpDir).ok, false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('gate checkDiff - counts lines in untracked files and enforces >80 line limit', () => {
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-diff-gate-'));
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: tmpRepo });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: tmpRepo });
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: tmpRepo });
+    fs.writeFileSync(path.join(tmpRepo, 'seed.txt'), 'seed\n');
+    execFileSync('git', ['add', 'seed.txt'], { cwd: tmpRepo });
+    execFileSync('git', ['commit', '-qm', 'init'], { cwd: tmpRepo });
+
+    const lines85 = Array.from({ length: 85 }, (_, i) => `const x${i} = ${i};`).join('\n') + '\n';
+    fs.writeFileSync(path.join(tmpRepo, 'untracked.ts'), lines85);
+
+    const blocked = checkDiff(tmpRepo, []);
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.filesCount, 1);
+    assert.equal(blocked.lineDiff, 85);
+
+    const bypassed = checkDiff(tmpRepo, ['--bypass-diff-limit']);
+    assert.equal(bypassed.ok, true);
+    assert.equal(bypassed.lineDiff, 85);
+
+    // Regression: staged >80 lines with reverted working tree must still be caught via --cached numstat
+    execFileSync('git', ['add', 'untracked.ts'], { cwd: tmpRepo });
+    fs.writeFileSync(path.join(tmpRepo, 'untracked.ts'), 'const x = 1;\n');
+    const stagedBypassAttempt = checkDiff(tmpRepo, []);
+    assert.equal(stagedBypassAttempt.ok, false);
+    assert.ok(stagedBypassAttempt.lineDiff >= 85);
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
+});
+
+test('finish helpers - classifies supabase/project.json as infra and ignores INFO lines in agent guard', () => {
+  assert.equal(classOf('supabase/project.json'), 'infra');
+  assert.equal(classOf('supabase/schema.sql'), 'db');
+  assert.equal(classOf('scripts/gate.cjs'), 'infra');
+
+  const sampleOutput = [
+    '[AGENT-GUARD] INFO — parallel activity (not blocking):',
+    '  - Foreign worktree: C:/repo/.claude/worktrees/a [detached, clean]',
+    '  - Open PR: 99 | feat: demo',
+    '[AGENT-GUARD] BLOCKED — dirty foreign worktree:',
+    '  - Foreign worktree: C:/repo/.worktrees/b [worktree/b, dirty]',
+    '[AGENT-GUARD] Ask its owner to commit or clean it, or pass --force explicitly.',
+  ].join('\n');
+  assert.deepEqual(extractBlockedIssues(sampleOutput), [
+    'Foreign worktree: C:/repo/.worktrees/b [worktree/b, dirty]',
+  ]);
 });

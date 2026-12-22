@@ -8,6 +8,7 @@ test-results/
 .lighthouseci/
 .claude/worktrees/
 .worktrees/
+docs/handoff/current_task.md
 
 .DS_Store
 *.log

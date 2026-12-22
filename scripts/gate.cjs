@@ -26,6 +26,37 @@ function countComponentHex(dir, skipDirName = null) {
   return total;
 }
 
+function checkBackdropCss(assetsDir = path.join(projectRoot, 'dist/assets')) {
+  const cssFiles = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir).filter(f => f.endsWith('.css')) : [];
+  if (cssFiles.length === 0) {
+    return { ok: false, message: 'No CSS files found in dist/assets.' };
+  }
+  let totalWk = 0;
+  for (const file of cssFiles) {
+    const css = fs.readFileSync(path.join(assetsDir, file), 'utf8');
+    const blocks = css.match(/\{[^{}]*\}/g) || [];
+    for (const block of blocks) {
+      const wkMatches = block.match(/(?<![-\w])-webkit-backdrop-filter:/g) || [];
+      const stdMatches = block.match(/(?<![-\w])backdrop-filter:/g) || [];
+      totalWk += wkMatches.length;
+      if (wkMatches.length !== stdMatches.length) {
+        return { ok: false, message: `Backdrop-filter mismatch in dist/assets/${file} (webkit=${wkMatches.length}, std=${stdMatches.length}). Pair every backdrop-filter with -webkit-backdrop-filter.` };
+      }
+      if (stdMatches.length > 0) {
+        const wkIdx = block.search(/(?<![-\w])-webkit-backdrop-filter:/);
+        const stdIdx = block.search(/(?<![-\w])backdrop-filter:/);
+        if (wkIdx === -1 || wkIdx > stdIdx) {
+          return { ok: false, message: `Backdrop-filter order mismatch in dist/assets/${file}. Put -webkit-backdrop-filter first.` };
+        }
+      }
+    }
+  }
+  if (totalWk === 0) {
+    return { ok: false, message: 'No -webkit-backdrop-filter found across dist/assets/*.css.' };
+  }
+  return { ok: true };
+}
+
 function checkDesignTokens() {
   const coreHex = countComponentHex(path.join(projectRoot, 'src/components'), 'financial-dashboard');
   const labHex = countComponentHex(path.join(projectRoot, 'src/components/financial-dashboard'));
@@ -35,16 +66,8 @@ function checkDesignTokens() {
   if (labHex > MAX_LAB_COMPONENT_HEX) {
     return { ok: false, message: `Lab #hex quarantine exceeded: ${labHex} > ${MAX_LAB_COMPONENT_HEX}.` };
   }
-  const assetsDir = path.join(projectRoot, 'dist/assets');
-  const cssFiles = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir).filter(f => f.endsWith('.css')) : [];
-  for (const file of cssFiles) {
-    const css = fs.readFileSync(path.join(assetsDir, file), 'utf8');
-    const wk = (css.match(/-webkit-backdrop-filter:/g) || []).length;
-    const std = (css.replace(/-webkit-backdrop-filter:/g, '').match(/backdrop-filter:/g) || []).length;
-    if (wk === 0 || wk !== std) {
-      return { ok: false, message: `Backdrop-filter mismatch in dist/assets/${file} (webkit=${wk}, std=${std}). Put -webkit-backdrop-filter first.` };
-    }
-  }
+  const cssRes = checkBackdropCss();
+  if (!cssRes.ok) return cssRes;
   return { ok: true, coreHex, labHex };
 }
 
@@ -102,35 +125,81 @@ function filterNoise(rawText, maxLines = 14) {
   return lines.slice(0, maxLines).join('\n');
 }
 
-function checkDiff() {
+function countFileLines(filePath) {
   try {
-    const statusOut = execSync('git status --porcelain', { cwd: projectRoot, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile() || stat.size === 0) return 0;
+    const buf = fs.readFileSync(filePath);
+    if (buf.includes(0)) return 0;
+    const text = buf.toString('utf8').replace(/\r\n/g, '\n').replace(/\n$/, '');
+    return text.length === 0 ? 0 : text.split('\n').length;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function sumNumstat(cmd, rootDir) {
+  try {
+    const out = execSync(cmd, { cwd: rootDir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+    if (!out) return 0;
+    let sum = 0;
+    out.split('\n').forEach(line => {
+      const parts = line.split('\t');
+      if (parts.length >= 2) {
+        sum += (parseInt(parts[0], 10) || 0) + (parseInt(parts[1], 10) || 0);
+      }
+    });
+    return sum;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function checkDiff(rootDir = projectRoot, argvList = process.argv) {
+  try {
+    const statusOut = execSync('git status --porcelain=v1 -z -uall', { cwd: rootDir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
     if (!statusOut) {
       return { ok: true, filesCount: 0, lineDiff: 0, message: 'clean' };
     }
-    const lines = statusOut.split('\n').filter(Boolean);
-    const filesCount = lines.length;
-
-    let lineDiff = 0;
-    try {
-      const numstatOut = execSync('git diff --numstat HEAD', { cwd: projectRoot, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
-      if (numstatOut) {
-        numstatOut.split('\n').forEach(line => {
-          const parts = line.split('\t');
-          if (parts.length >= 2) {
-            const added = parseInt(parts[0], 10) || 0;
-            const deleted = parseInt(parts[1], 10) || 0;
-            lineDiff += (added + deleted);
-          }
-        });
+    const tokens = statusOut.split('\0');
+    const seenPaths = new Set();
+    const trackedPaths = new Set();
+    const untrackedPaths = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const entry = tokens[i];
+      if (!entry) continue;
+      const xy = entry.slice(0, 2);
+      const relPath = entry.slice(3);
+      seenPaths.add(relPath);
+      if (xy[0] === 'R' || xy[0] === 'C') {
+        i++;
+        trackedPaths.add(relPath);
+      } else if (xy === '??') {
+        untrackedPaths.push(relPath);
+      } else {
+        trackedPaths.add(relPath);
       }
-    } catch (_) {
-      // ignore
     }
+    const filesCount = seenPaths.size;
+    if (filesCount === 0) {
+      return { ok: true, filesCount: 0, lineDiff: 0, message: 'clean' };
+    }
+
+    let untrackedLines = 0;
+    for (const relPath of untrackedPaths) {
+      if (!trackedPaths.has(relPath)) {
+        untrackedLines += countFileLines(path.join(rootDir, relPath));
+      }
+    }
+    const trackedDiff = Math.max(
+      sumNumstat('git diff --numstat HEAD', rootDir),
+      sumNumstat('git diff --cached --numstat HEAD', rootDir)
+    );
+    const lineDiff = trackedDiff + untrackedLines;
 
     const maxFiles = 3;
     const maxLines = 80;
-    const bypass = process.argv.includes('--bypass-diff-limit');
+    const bypass = argvList.includes('--bypass-diff-limit');
 
     if (!bypass && (filesCount > maxFiles || lineDiff > maxLines)) {
       return {
@@ -442,7 +511,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log(`[GATE] PASS: TypeScript OK | ESLint OK | Build OK | Secrets OK | RLS OK | CoreHex: ${tokenRes.coreHex}/${MAX_CORE_COMPONENT_HEX} | LabHex: ${tokenRes.labHex}/${MAX_LAB_COMPONENT_HEX} | IndexGz: ${bundleRes.indexKb}/${bundleRes.indexMaxKb}KB | ReactGz: ${bundleRes.vendorReactKb}/${MAX_VENDOR_REACT_GZIP_KB}KB | Diff: ${diffCheck.message} (exit 0)`);
+  console.log(`[GATE] PASS: TypeScript OK | ESLint OK | Unit OK | Build OK | Passport OK | Secrets OK | RLS OK | CoreHex: ${tokenRes.coreHex}/${MAX_CORE_COMPONENT_HEX} | LabHex: ${tokenRes.labHex}/${MAX_LAB_COMPONENT_HEX} | IndexGz: ${bundleRes.indexKb}/${bundleRes.indexMaxKb}KB | ReactGz: ${bundleRes.vendorReactKb}/${MAX_VENDOR_REACT_GZIP_KB}KB | Diff: ${diffCheck.message} (exit 0)`);
   process.exit(0);
 }
 
@@ -451,6 +520,8 @@ if (require.main === module) {
 }
 
 module.exports = {
+  checkBackdropCss,
+  checkDiff,
   checkSecrets,
   checkSqlRls,
   checkBundleBudget,

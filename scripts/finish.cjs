@@ -12,7 +12,7 @@ const valueOf = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : 
 const forceId = valueOf('--force');
 const prNumber = argv.find((a, i) => /^\d+$/.test(a) && !['--force', '--infra-ok'].includes(argv[i - 1]));
 const INFRA = /^(\.github|scripts|\.agents|\.claude)\/|^(package(-lock)?\.json|vercel\.json|AGENTS\.md)$|(^|\/)[^/]+\.config\.[^/]+$/;
-const classOf = (path) => (/^supabase\//.test(path) ? 'db' : INFRA.test(path) ? 'infra'
+const classOf = (path) => (path === 'supabase/project.json' ? 'infra' : /^supabase\//.test(path) ? 'db' : INFRA.test(path) ? 'infra'
   : /^(src|tests|public)\//.test(path) ? 'src' : /^docs\/|\.md$/.test(path) ? 'docs' : 'infra');
 
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
@@ -35,13 +35,18 @@ async function poll(step, minutes, probe) {
   }
 }
 
+function extractBlockedIssues(output) {
+  const blockedSection = (output.split('[AGENT-GUARD] BLOCKED')[1] || '').split('[AGENT-GUARD]')[0];
+  return [...blockedSection.matchAll(/^ {2}- (.+?)\r?$/gm)].map((m) => m[1]).sort();
+}
+
 function guard() {
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
   if (branch === 'main' || branch === 'HEAD') stop('guard', `ветка ${branch}: нужна рабочая ветка (не main и не detached HEAD)`);
   const res = spawnSync(process.execPath, ['scripts/isolate.cjs', 'check-agents'], { encoding: 'utf8' });
   const output = `${res.stdout || ''}\n${res.stderr || ''}`;
   if (res.status === 0) return log('guard', 'чисто');
-  const issues = [...output.matchAll(/^ {2}- (.+?)\r?$/gm)].map((m) => m[1]).sort();
+  const issues = extractBlockedIssues(output);
   if (!issues.length) stop('guard', `check:agents упал без списка причин\n${output.trim().slice(-1500)}`);
   const idOf = (list) => crypto.createHash('sha1').update([branch, ...list].join('\n')).digest('hex').slice(0, 8);
   const file = git('rev-parse', '--git-path', 'finish-guard.json');
@@ -137,7 +142,7 @@ async function verifyProd(pr) {
     } catch (err) {
       return { wait: `прод не ответил: ${err.message}` };
     }
-    if (res.status === 404) stop('version', `на проде нет /version.json (его добавляет PR #64). Деплой подтверждён только GitHub Deployment на ${deployed.slice(0, 7)}, SHA прода не сверен`);
+    if (res.status === 404) stop('version', `на проде нет /version.json (HTTP 404). Деплой подтверждён только GitHub Deployment на ${deployed.slice(0, 7)}, SHA прода не сверен`);
     if (!res.ok) return { wait: `/version.json: HTTP ${res.status}` };
     const body = await res.json().catch(() => ({}));
     if (!body.commit) stop('version', '/version.json без commit: сборка без VERCEL_GIT_COMMIT_SHA');
@@ -166,7 +171,11 @@ async function main() {
   await verifyProd(pr);
 }
 
-main().catch((err) => {
-  console.error(err instanceof Stop ? err.message : `[finish] ошибка: ${err.message}\n${String(err.stderr || '').trim()}`);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err instanceof Stop ? err.message : `[finish] ошибка: ${err.message}\n${String(err.stderr || '').trim()}`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { classOf, extractBlockedIssues };

@@ -13,7 +13,9 @@ function execSafe(cmd, cwd = process.cwd()) {
   }
 }
 
-const rootDir = path.resolve(__dirname, '..');
+const scriptRoot = path.resolve(__dirname, '..');
+const commonDirRes = execSafe('git rev-parse --git-common-dir', scriptRoot);
+const rootDir = commonDirRes.ok ? path.dirname(path.resolve(scriptRoot, commonDirRes.out)) : scriptRoot;
 const worktreesDir = path.join(rootDir, '.worktrees');
 const normPath = (p) => path.resolve(p).replace(/\\/g, '/').toLowerCase();
 
@@ -49,7 +51,7 @@ function checkParallelAgents(excludePath = null, ownBranch = null, force = false
     }
   }
   const wtRes = execSafe('git worktree list --porcelain', commonRoot);
-  const skip = new Set([normPath(commonRoot), normPath(excludePath || rootDir)]);
+  const skip = new Set([normPath(commonRoot), normPath(excludePath || scriptRoot)]);
   if (wtRes.ok) for (const b of wtRes.out.split(/\r?\n\r?\n/)) {
     const wt = (b.match(/^worktree (.+)$/m) || [])[1];
     if (!wt || skip.has(normPath(wt))) continue;
@@ -62,7 +64,7 @@ function checkParallelAgents(excludePath = null, ownBranch = null, force = false
   execSafe('git fetch --quiet origin main', commonRoot);
   const behind = execSafe('git rev-list --count main..origin/main', commonRoot);
   if (behind.ok && Number(behind.out) > 0) issues.push(`main is behind origin/main by ${behind.out} commit(s)`);
-  const curBr = ownBranch || execSafe('git rev-parse --abbrev-ref HEAD', rootDir).out;
+  const curBr = ownBranch || execSafe('git rev-parse --abbrev-ref HEAD', excludePath || scriptRoot).out;
   const prRes = execSafe('gh pr list --state open --limit 5', commonRoot);
   if (prRes.ok && prRes.out) for (const line of prRes.out.split(/\r?\n/).filter(Boolean)) {
     if (!(curBr && line.includes(`\t${curBr}\t`))) issues.push(`Open PR: ${line.replace(/\t+/g, ' | ')}`);
@@ -100,8 +102,18 @@ function start(name) {
     process.exit(1);
   }
 
-  console.log(`[ISOLATE] Creating ephemeral worktree: ${branchName} at .worktrees/${name}`);
-  const addRes = execSafe(`git worktree add -b ${branchName} "${targetPath}" HEAD`, rootDir);
+  const fetchRes = execSafe('git fetch --quiet origin main', rootDir);
+  if (!fetchRes.ok) {
+    const cached = execSafe('git rev-parse --verify --short origin/main', rootDir);
+    if (!cached.ok) {
+      console.error(`[ISOLATE] Failed to fetch origin/main and no local origin/main ref exists:\n${fetchRes.out}`);
+      process.exit(1);
+    }
+    console.warn(`[ISOLATE] Warning: git fetch origin main failed; using cached origin/main (${cached.out}).`);
+  }
+
+  console.log(`[ISOLATE] Creating ephemeral worktree: ${branchName} at .worktrees/${name} (base: origin/main)`);
+  const addRes = execSafe(`git worktree add --no-track -b ${branchName} "${targetPath}" origin/main`, rootDir);
   if (!addRes.ok) {
     console.error(`[ISOLATE] Failed to create git worktree:\n${addRes.out}`);
     process.exit(1);
@@ -152,6 +164,13 @@ function merge(name) {
 
   if (!fs.existsSync(targetPath)) {
     console.error(`[ISOLATE] Worktree not found: ${targetPath}`);
+    process.exit(1);
+  }
+
+  const rootBrRes = execSafe('git rev-parse --abbrev-ref HEAD', rootDir);
+  const rootBranch = rootBrRes.ok ? rootBrRes.out : '';
+  if (rootBranch !== 'main') {
+    console.error(`[ISOLATE] Cannot merge: root checkout is on '${rootBranch || 'unknown'}', expected 'main'. Switch root to 'main' first.`);
     process.exit(1);
   }
 

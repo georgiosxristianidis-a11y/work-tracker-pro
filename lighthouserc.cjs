@@ -1,9 +1,10 @@
 module.exports = {
   ci: {
     collect: {
-      startServerCommand: 'npm run preview',
+      startServerCommand: 'npm run preview -- --strictPort',
+      startServerReadyPattern: 'localhost:.*4173',
       url: ['http://localhost:4173'],
-      numberOfRuns: 1,
+      numberOfRuns: 3,
     },
     assert: {
       assertions: {

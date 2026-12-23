@@ -4,7 +4,8 @@
  */
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { supabase, ensureAuth } from '../lib/supabase';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { isSupabaseConfigured, getSupabase, ensureAuth } from '../lib/supabase';
 import { db, Entry, RawCloudEntryRow, fromWorkEntryRow, parseEntryTimestamp, toWorkEntryRow } from '../lib/db';
 import {
   buildPairingUrl,
@@ -67,32 +68,37 @@ export const useDevicePairing = ({
     }
 
     // 2. Supabase Realtime (Cross-device, e.g. Phone <-> Windows 11)
-    if (supabase && !strictOfflineMode) {
-      try {
-        const channel = supabase.channel(`pairing:${code}`);
-        channel.subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            channel.send({
-              type: 'broadcast',
-              event: 'device_paired',
-              payload: { deviceName, timestamp: Date.now() }
-            });
-            // Repeat after 350ms to defeat WebSocket subscription race conditions (#devil)
-            setTimeout(() => {
+    if (isSupabaseConfigured && !strictOfflineMode && navigator.onLine) {
+      void getSupabase().then((client) => {
+        if (!client) return;
+        try {
+          const channel = client.channel(`pairing:${code}`);
+          channel.subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
               channel.send({
                 type: 'broadcast',
                 event: 'device_paired',
                 payload: { deviceName, timestamp: Date.now() }
               });
+              // Repeat after 350ms to defeat WebSocket subscription race conditions (#devil)
               setTimeout(() => {
-                supabase?.removeChannel(channel);
-              }, 2000);
-            }, 350);
-          }
-        });
-      } catch (err) {
-        console.warn('Realtime broadcast error:', err);
-      }
+                channel.send({
+                  type: 'broadcast',
+                  event: 'device_paired',
+                  payload: { deviceName, timestamp: Date.now() }
+                });
+                setTimeout(() => {
+                  client.removeChannel(channel);
+                }, 2000);
+              }, 350);
+            }
+          });
+        } catch (err) {
+          console.warn('Realtime broadcast error:', err);
+        }
+      }).catch((err) => {
+        console.warn('Realtime broadcast init error:', err);
+      });
     }
   }, [strictOfflineMode]);
 
@@ -108,21 +114,28 @@ export const useDevicePairing = ({
     }));
 
     let ownerUid = deviceId;
-    if (supabase && !strictOfflineMode && navigator.onLine) {
+    if (isSupabaseConfigured && !strictOfflineMode && navigator.onLine) {
       try {
         const authPromise = (async () => {
-          const uid = await ensureAuth();
-          if (!uid) return null;
-          const storedOwner = await db.getSetting<string>('syncOwnerId', '');
-          let { data: rpcOwner, error: rpcErr } = await supabase.rpc('create_pairing_code', { p_code: code });
-          if (rpcErr?.message?.includes('already in use')) {
-            code = generatePairingCode();
-            ({ data: rpcOwner, error: rpcErr } = await supabase.rpc('create_pairing_code', { p_code: code }));
+          try {
+            const client = await getSupabase();
+            if (!client) return null;
+            const uid = await ensureAuth();
+            if (!uid) return null;
+            const storedOwner = await db.getSetting<string>('syncOwnerId', '');
+            let { data: rpcOwner, error: rpcErr } = await client.rpc('create_pairing_code', { p_code: code });
+            if (rpcErr?.message?.includes('already in use')) {
+              code = generatePairingCode();
+              ({ data: rpcOwner, error: rpcErr } = await client.rpc('create_pairing_code', { p_code: code }));
+            }
+            if (!rpcErr && typeof rpcOwner === 'string' && rpcOwner) {
+              return rpcOwner;
+            }
+            return storedOwner || uid;
+          } catch (err) {
+            console.warn('Cloud pairing code registration failed, falling back to P2P:', err);
+            return null;
           }
-          if (!rpcErr && typeof rpcOwner === 'string' && rpcOwner) {
-            return rpcOwner;
-          }
-          return storedOwner || uid;
         })();
         const timeoutPromise = new Promise<null>(res => setTimeout(() => res(null), 6000));
         const resolvedOwner = await Promise.race([authPromise, timeoutPromise]);
@@ -154,27 +167,32 @@ export const useDevicePairing = ({
     getPayload: () => PairingPayload | null,
     onPeerPaired: (deviceName: string) => void
   ) => {
-    let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
+    let cancelled = false;
+    let activeClient: SupabaseClient | null = null;
+    let channel: ReturnType<SupabaseClient['channel']> | null = null;
     let bc: BroadcastChannel | null = null;
 
-    if (supabase && !strictOfflineMode) {
-      const client = supabase;
-      channel = client.channel(`pairing:${code}`);
-      channel
-        .on('broadcast', { event: 'request_pairing' }, () => {
-          const active = getPayload();
-          if (active && channel && !isPairingPayloadExpired(active)) {
-            channel.send({
-              type: 'broadcast',
-              event: 'provide_payload',
-              payload: { payload: active }
-            });
-          }
-        })
-        .on('broadcast', { event: 'device_paired' }, (msg: { payload?: { deviceName?: string } }) => {
-          onPeerPaired(msg.payload?.deviceName || 'Mobile Device');
-        })
-        .subscribe();
+    if (isSupabaseConfigured && !strictOfflineMode) {
+      void getSupabase().then((client) => {
+        if (cancelled || !client) return;
+        activeClient = client;
+        channel = client.channel(`pairing:${code}`);
+        channel
+          .on('broadcast', { event: 'request_pairing' }, () => {
+            const active = getPayload();
+            if (active && channel && !isPairingPayloadExpired(active)) {
+              channel.send({
+                type: 'broadcast',
+                event: 'provide_payload',
+                payload: { payload: active }
+              });
+            }
+          })
+          .on('broadcast', { event: 'device_paired' }, (msg: { payload?: { deviceName?: string } }) => {
+            onPeerPaired(msg.payload?.deviceName || 'Mobile Device');
+          })
+          .subscribe();
+      }).catch(() => {});
     }
 
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
@@ -194,7 +212,8 @@ export const useDevicePairing = ({
     }
 
     return () => {
-      if (channel && supabase) supabase.removeChannel(channel);
+      cancelled = true;
+      if (channel && activeClient) activeClient.removeChannel(channel);
       if (bc) bc.close();
     };
   }, [strictOfflineMode]);
@@ -243,7 +262,7 @@ export const useDevicePairing = ({
       }));
 
       // Offline P2P direct sync (Strict Offline Mode or without Supabase)
-      if (!supabase || strictOfflineMode || !navigator.onLine) {
+      if (!isSupabaseConfigured || strictOfflineMode || !navigator.onLine) {
         if (p2pEntries.length === 0) {
           addToast(tr('Cloud sync unavailable and no local entries in QR'), 'error');
           return;
@@ -274,6 +293,8 @@ export const useDevicePairing = ({
       }
 
       try {
+        const client = await getSupabase();
+        if (!client) throw new Error(tr('Cloud sync unavailable'));
         // 1. Establish independent anonymous session on this device (no shared refresh_token!)
         const localAuthUid = await ensureAuth();
         let targetOwnerUid = payload.uid;
@@ -285,7 +306,7 @@ export const useDevicePairing = ({
           targetOwnerUid = preClaimed;
           await db.setSetting('syncOwnerId', preClaimed);
         } else if (localAuthUid && payload.code && uuidRe.test(payload.uid)) {
-          const { data: claimedOwner, error: claimErr } = await supabase.rpc('claim_pairing_code', {
+          const { data: claimedOwner, error: claimErr } = await client.rpc('claim_pairing_code', {
             p_code: payload.code
           });
           if (claimErr || typeof claimedOwner !== 'string' || !claimedOwner) {
@@ -306,7 +327,7 @@ export const useDevicePairing = ({
         let activeCloudEntries: Entry[] = [];
         let fetchedCloudRows: RawCloudEntryRow[] | null = null;
         if (isUuid) {
-          const { data: cloudRows, error: fetchError } = await supabase
+          const { data: cloudRows, error: fetchError } = await client
             .from('work_entries')
             .select('*')
             .eq('user_id', targetOwnerUid);
@@ -366,7 +387,7 @@ export const useDevicePairing = ({
               toWorkEntryRow(e, targetOwnerUid, deviceId, Date.now(), plan.clearDeletedAtDates.has(e.date))
             );
             if (uploadPayload.length > 0) {
-              const { error: upsertError } = await supabase
+              const { error: upsertError } = await client
                 .from('work_entries')
                 .upsert(uploadPayload, { onConflict: 'user_id,date' });
               if (upsertError) {
@@ -400,7 +421,7 @@ export const useDevicePairing = ({
   );
 
   const resolvePairingCode = useCallback(async (code: string): Promise<PairingPayload> => {
-    if (!supabase || strictOfflineMode) {
+    if (!isSupabaseConfigured || strictOfflineMode) {
       if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
         return new Promise((resolve, reject) => {
           let settled = false;
@@ -425,7 +446,10 @@ export const useDevicePairing = ({
       throw new Error(tr('Manual code entry requires cloud connection. Please scan QR with camera.'));
     }
 
-    const client = supabase;
+    const client = await getSupabase();
+    if (!client) {
+      throw new Error(tr('Manual code entry requires cloud connection. Please scan QR with camera.'));
+    }
     const rtPayload = await new Promise<PairingPayload | null>((resolve) => {
       let settled = false;
       const done = (val: PairingPayload | null) => {

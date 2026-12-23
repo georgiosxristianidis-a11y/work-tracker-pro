@@ -1,5 +1,11 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { supabase, ensureAuth } from '../lib/supabase';
+import {
+  isSupabaseConfigured,
+  getSupabase,
+  ensureAuth,
+  hasStoredSupabaseSession,
+  hasAuthRedirectParams,
+} from '../lib/supabase';
 import { useTranslation } from './useTranslation';
 import { db, Entry, RawCloudEntryRow, parseEntryTimestamp, toTombstoneRow, toWorkEntryRow } from '../lib/db';
 import { reconcileCloudEntries } from '../lib/device-pairing';
@@ -55,8 +61,9 @@ async function resolveSyncOwnerId(userId: string): Promise<string> {
     await db.setSetting('syncOwnerAuthUid', userId);
   }
   const cached = await db.getSetting<string>('syncOwnerId', '');
-  if (!supabase) return cached || userId;
-  const { data, error } = await supabase
+  const client = await getSupabase();
+  if (!client) return cached || userId;
+  const { data, error } = await client
     .from('device_links')
     .select('owner_uid')
     .eq('member_uid', userId)
@@ -125,17 +132,18 @@ export const useSupabaseSync = ({
     clearDeletedAtDates: Set<string>,
     tombstonesToUpload: Array<{ date: string; deletedAtMs: number }>
   ) => {
-    if (!supabase) return;
+    const client = await getSupabase();
+    if (!client) return;
 
     if (entriesToUpload.length > 0) {
       for (let i = 0; i < entriesToUpload.length; i += UPSERT_CHUNK_SIZE) {
         const batch = entriesToUpload.slice(i, i + UPSERT_CHUNK_SIZE);
         const rows = batch.map(e => toWorkEntryRow(e, userId, deviceId, Date.now(), clearDeletedAtDates.has(e.date)));
-        const { error } = await supabase.from('work_entries').upsert(rows, { onConflict: 'user_id,date' });
+        const { error } = await client.from('work_entries').upsert(rows, { onConflict: 'user_id,date' });
         if (error) {
           if (isMissingDeletedAtCol(error)) {
             const legacyRows = batch.map(e => toWorkEntryRow(e, userId, deviceId));
-            const { error: retryErr } = await supabase.from('work_entries').upsert(legacyRows, { onConflict: 'user_id,date' });
+            const { error: retryErr } = await client.from('work_entries').upsert(legacyRows, { onConflict: 'user_id,date' });
             if (retryErr) throw retryErr;
           } else {
             throw error;
@@ -148,10 +156,10 @@ export const useSupabaseSync = ({
       for (let i = 0; i < tombstonesToUpload.length; i += UPSERT_CHUNK_SIZE) {
         const batch = tombstonesToUpload.slice(i, i + UPSERT_CHUNK_SIZE);
         const rows = batch.map(t => toTombstoneRow(t.date, userId, deviceId, t.deletedAtMs));
-        const { error } = await supabase.from('work_entries').upsert(rows, { onConflict: 'user_id,date' });
+        const { error } = await client.from('work_entries').upsert(rows, { onConflict: 'user_id,date' });
         if (error) {
           if (isMissingDeletedAtCol(error)) {
-            const { error: delErr } = await supabase
+            const { error: delErr } = await client
               .from('work_entries')
               .delete()
               .eq('user_id', userId)
@@ -171,7 +179,7 @@ export const useSupabaseSync = ({
       if (!silent) addToast('Sync disabled by Strict Offline Mode', 'warning');
       return;
     }
-    if (!supabase) {
+    if (!isSupabaseConfigured) {
       if (!silent) addToast('Supabase credentials missing in .env', 'error');
       return;
     }
@@ -187,6 +195,17 @@ export const useSupabaseSync = ({
       const pendingBefore = await readPendingDeletesMap();
       const pendingKeys = Object.keys(pendingBefore);
 
+      // Skip silent boot sync on a brand-new empty install (no stored session,
+      // no OAuth callback, no local entries or deletes): avoids loading the
+      // Supabase chunk and minting junk anonymous accounts on LH/E2E/first visit.
+      const hasLocalData = allEntries.length > 0 || pendingKeys.length > 0;
+      const hasSession = hasStoredSupabaseSession(typeof localStorage !== 'undefined' ? localStorage : null);
+      const hasOAuthCallback = typeof window !== 'undefined'
+        && hasAuthRedirectParams(window.location.search, window.location.hash);
+      if (silent && !hasLocalData && !hasSession && !hasOAuthCallback) {
+        return;
+      }
+
       // Background syncs always pull: edits made on another device must reach this one
       // even when nothing changed locally. Without local changes the pull stays quiet
       // (no badge flicker) unless it actually brings new data.
@@ -195,12 +214,14 @@ export const useSupabaseSync = ({
 
       if (!quietPull) setSyncStatus('syncing');
 
+      const client = await getSupabase();
+      if (!client) return;
       const userId = await ensureAuth();
       if (!userId) throw new Error('Could not establish a Supabase session.');
       const syncOwnerId = await resolveSyncOwnerId(userId);
       const device_id = getDeviceId();
 
-      const { data: cloudData, error: fetchErr } = await supabase
+      const { data: cloudData, error: fetchErr } = await client
         .from('work_entries')
         .select('*')
         .eq('user_id', syncOwnerId);
@@ -297,7 +318,7 @@ export const useSupabaseSync = ({
       addToast('Sync disabled by Strict Offline Mode', 'warning');
       return null;
     }
-    if (!supabase) {
+    if (!isSupabaseConfigured) {
       addToast('Supabase credentials missing in .env', 'error');
       return null;
     }
@@ -307,11 +328,13 @@ export const useSupabaseSync = ({
     setSyncStatus('syncing');
 
     try {
+      const client = await getSupabase();
+      if (!client) return null;
       const userId = await ensureAuth();
       if (!userId) throw new Error('Could not establish a Supabase session.');
       const syncOwnerId = await resolveSyncOwnerId(userId);
 
-      const { data, error } = await supabase
+      const { data, error } = await client
         .from('work_entries')
         .select('*')
         .eq('user_id', syncOwnerId);
@@ -432,7 +455,7 @@ export const useSupabaseSync = ({
     if (datesToTombstone.length > 0) {
       await queueCloudDeletes(datesToTombstone);
     }
-    if (!supabase || settings.strictOfflineMode || !navigator.onLine) return;
+    if (!isSupabaseConfigured || settings.strictOfflineMode || !navigator.onLine) return;
     try {
       const userId = await ensureAuth();
       if (!userId) return;

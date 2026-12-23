@@ -66,18 +66,19 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
         <button 
           aria-label="Work Tracker Pro"
           onClick={() => { haptic(15); setScreen('home'); }}
-          className="flex items-center gap-2.5 group shrink-0"
+          className="w-11 h-11 -ml-2 -mr-2 flex items-center justify-center group shrink-0"
         >
           <motion.div 
+            aria-hidden="true"
             whileTap={{ scale: 0.88 }}
             transition={{ type: "spring", stiffness: 400, damping: 15 }}
             className="relative w-7 h-7 flex items-center justify-center text-[var(--t1)]"
           >
             <Logo className="w-full h-full" />
           </motion.div>
-          <span className="w-1 h-1 rounded-full bg-[var(--t3)] opacity-40" />
-          <Clock />
         </button>
+        <span className="w-1 h-1 rounded-full bg-[var(--t3)] opacity-40 shrink-0" aria-hidden="true" />
+        <Clock />
       </div>
       
       <div className="flex items-center gap-2 shrink-0">

@@ -9,7 +9,7 @@ const MAX_CORE_COMPONENT_HEX = 0; // Zero hardcoded #hex allowed in core Work Tr
 const MAX_LAB_COMPONENT_HEX = 35; // Isolated quarantine ceiling for experimental financial-dashboard/
 const MAX_INDEX_JS_GZIP_KB = 95; // Entry bundle gzip ceiling when Supabase SDK is inlined (~87.8 KB baseline)
 const MAX_INDEX_NO_SUPABASE_GZIP_KB = 28; // Entry bundle gzip ceiling with lazy Supabase/i18n/pairing/WebGL (~24.2 KB baseline)
-const MAX_VENDOR_REACT_GZIP_KB = 68; // React + Zustand vendor chunk gzip ceiling (~62.5 KB baseline)
+const MAX_VENDOR_REACT_GZIP_KB = 74; // React 19.3 + Zustand vendor chunk gzip ceiling (~69.1 KB baseline without recharts deps)
 const MAX_SW_PRECACHE_RAW_KB = 820; // Core offline SW precache ceiling (~755 KB baseline incl. vendor-motion for offline Calendar/Settings, down from 1640 KB)
 
 function countComponentHex(dir, skipDirName = null) {

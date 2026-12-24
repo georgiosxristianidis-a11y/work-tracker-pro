@@ -8,18 +8,14 @@ import { CountingNumber } from './CountingNumber';
 import { lazyWithRetry } from './OfflineFallbackBoundary';
 import type { ChartDataItem } from './AnalyticsChart';
 import type { ChartPeriod } from '../hooks/useTrends';
+import { useAiInsight } from '../hooks/useAiInsight';
 const AnalyticsChart = lazyWithRetry(() => import('./AnalyticsChart'));
 
 interface AnalyticsScreenProps {
   t: (key: string) => string;
-  aiLangOverride: AppSettings['language'] | null;
-  setAiLangOverride: React.Dispatch<React.SetStateAction<AppSettings['language'] | null>>;
   settings: AppSettings;
   haptic: (pattern?: number | number[]) => void;
-  generateAiInsight: () => void;
-  isAiLoading: boolean;
-  aiInsight: string | null;
-  setAiInsight: React.Dispatch<React.SetStateAction<string | null>>;
+  addToast: (msg: string, type: 'info' | 'success' | 'warning' | 'error') => void;
   goalPct: number;
   entries: Entry[];
   totalHours: number;
@@ -34,10 +30,10 @@ interface AnalyticsScreenProps {
 const AI_INSIGHT_ENABLED: boolean = false;
 
 export const AnalyticsScreen = ({
-  t, aiLangOverride, setAiLangOverride, settings, haptic, generateAiInsight,
-  isAiLoading, aiInsight, setAiInsight, goalPct, entries, totalHours,
+  t, settings, haptic, addToast, goalPct, entries, totalHours,
   curSym, chartPeriod, setChartPeriod, chartData, availableMonths
 }: AnalyticsScreenProps) => {
+  const { aiInsight, setAiInsight, isAiLoading, generateAiInsight, aiLangOverride, setAiLangOverride } = useAiInsight(settings, addToast);
   const [widgetIdx, setWidgetIdx] = useState(0);
   const [chartType, setChartType] = useState<'area' | 'bar'>('area');
 

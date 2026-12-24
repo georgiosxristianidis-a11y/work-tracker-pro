@@ -1,5 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
-import { MotionConfigContext } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export interface OrbitalIndicatorProps {
   /** Size in pixels (default 24) */
@@ -39,8 +38,19 @@ export const OrbitalIndicator: React.FC<OrbitalIndicatorProps> = ({
   const dirRef = useRef<1 | -1>(1);
   const boostRef = useRef<number>(0);
   const [dir, setDir] = useState<'cw' | 'ccw'>('cw');
-  const motionConfig = useContext(MotionConfigContext);
-  const forceReducedMotion = motionConfig.reducedMotion === 'always';
+  const [forceReducedMotion, setForceReducedMotion] = useState<boolean>(
+    () => typeof document !== 'undefined' && document.documentElement.dataset.powerSave === 'true'
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncPowerSave = () => {
+      setForceReducedMotion(document.documentElement.dataset.powerSave === 'true');
+    };
+    const observer = new MutationObserver(syncPowerSave);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-power-save'] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;

@@ -36,6 +36,7 @@ interface AppState {
   setSettings: (settings: AppSettings | ((prev: AppSettings) => AppSettings)) => void;
   
   // Actions
+  hydrateInitialState: () => Promise<void>;
   loadSettings: () => Promise<void>;
   loadEntries: (date?: Date) => Promise<void>;
   saveEntry: (date: string, hours: number) => Promise<void>;
@@ -89,6 +90,34 @@ export const useAppStore = create<AppState>((set, get) => ({
     settingsWriteChain = settingsWriteChain
       .then(() => db.setSetting('settings', newSettings))
       .catch(console.error);
+  },
+
+  hydrateInitialState: async () => {
+    try {
+      const dateToUse = get().viewDate;
+      const [savedSettings, allEntriesRaw] = await Promise.all([
+        db.getSetting('settings', DEFAULT_SETTINGS),
+        db.getAllEntries(),
+      ]);
+      const mergedSettings = { ...DEFAULT_SETTINGS };
+      if (savedSettings) {
+        const copyIfDefined = <K extends keyof AppSettings>(key: K) => {
+          if (savedSettings[key] !== undefined) {
+            mergedSettings[key] = savedSettings[key];
+          }
+        };
+        (Object.keys(savedSettings) as (keyof AppSettings)[]).forEach(copyIfDefined);
+      }
+      const allEntries = sanitizeEntries(allEntriesRaw);
+      set({
+        settings: mergedSettings,
+        ...deriveEntrySlices(allEntries, dateToUse),
+        isLoading: false,
+      });
+    } catch (e) {
+      console.error(e);
+      set({ isLoading: false });
+    }
   },
 
   loadSettings: async () => {

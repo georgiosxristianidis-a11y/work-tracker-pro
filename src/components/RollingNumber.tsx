@@ -1,18 +1,15 @@
 import React from 'react';
-import { motion } from 'motion/react';
 
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 const RollingDigit = React.memo(({ digit }: { digit: number }) => (
   <span className="inline-block relative overflow-hidden h-[1em] leading-[1em] align-baseline select-none">
-    <motion.span
-      className="flex flex-col"
-      initial={false}
-      animate={{ y: `-${digit * 10}%` }}
-      transition={{ type: 'spring', stiffness: 280, damping: 24, mass: 0.8 }}
+    <span
+      className="flex flex-col wt-rolling-digit"
+      style={{ transform: `translate3d(0, -${digit * 10}%, 0)` }}
     >
       {DIGITS.map(n => <span key={n} className="h-[1em] flex items-center justify-center">{n}</span>)}
-    </motion.span>
+    </span>
   </span>
 ));
 RollingDigit.displayName = 'RollingDigit';

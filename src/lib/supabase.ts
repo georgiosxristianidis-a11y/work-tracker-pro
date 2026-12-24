@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const supabaseUrl = import.meta.env?.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY || '';
 
 const isValidUrl = supabaseUrl && supabaseUrl.startsWith('https://') && !supabaseUrl.includes('your-project');
 const isValidKey = supabaseAnonKey && supabaseAnonKey.length > 20 && !supabaseAnonKey.includes('your-anon');
@@ -25,10 +25,10 @@ export function getSupabase(): Promise<SupabaseClient | null> {
   return clientPromise;
 }
 
-export function getSupabaseStorageKey(): string | null {
-  if (!isSupabaseConfigured) return null;
+export function getSupabaseStorageKey(url: string = isSupabaseConfigured ? supabaseUrl : ''): string | null {
+  if (!url) return null;
   try {
-    const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
+    const projectRef = new URL(url).hostname.split('.')[0];
     return projectRef ? `sb-${projectRef}-auth-token` : null;
   } catch {
     return null;
@@ -37,11 +37,13 @@ export function getSupabaseStorageKey(): string | null {
 
 // Pure check for an existing Supabase Auth session in storage
 // (default key format: sb-<project-ref>-auth-token) without loading the SDK.
-export function hasStoredSupabaseSession(storage: Pick<Storage, 'getItem'> | null | undefined): boolean {
-  const key = getSupabaseStorageKey();
-  if (!key || !storage) return false;
+export function hasStoredSupabaseSession(
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+  storageKey: string | null = getSupabaseStorageKey()
+): boolean {
+  if (!storageKey || !storage) return false;
   try {
-    return Boolean(storage.getItem(key));
+    return Boolean(storage.getItem(storageKey));
   } catch {
     return false;
   }

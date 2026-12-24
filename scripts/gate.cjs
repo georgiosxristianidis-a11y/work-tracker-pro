@@ -8,8 +8,9 @@ const HEX_EXEMPT_FILES = new Set(['Logo.tsx', 'BrandedQRCode.tsx']); // Brand ma
 const MAX_CORE_COMPONENT_HEX = 0; // Zero hardcoded #hex allowed in core Work Tracker Pro UI
 const MAX_LAB_COMPONENT_HEX = 35; // Isolated quarantine ceiling for experimental financial-dashboard/
 const MAX_INDEX_JS_GZIP_KB = 95; // Entry bundle gzip ceiling when Supabase SDK is inlined (~87.8 KB baseline)
-const MAX_INDEX_NO_SUPABASE_GZIP_KB = 43; // Entry bundle gzip ceiling with Supabase SDK lazy-loaded (~41.3 KB baseline)
-const MAX_VENDOR_REACT_GZIP_KB = 68; // React + Zustand vendor chunk gzip ceiling (~62.4 KB baseline)
+const MAX_INDEX_NO_SUPABASE_GZIP_KB = 28; // Entry bundle gzip ceiling with lazy Supabase/i18n/pairing/WebGL (~24.2 KB baseline)
+const MAX_VENDOR_REACT_GZIP_KB = 68; // React + Zustand vendor chunk gzip ceiling (~62.5 KB baseline)
+const MAX_SW_PRECACHE_RAW_KB = 700; // Core offline SW precache ceiling (~621 KB baseline, down from 1640 KB)
 
 function countComponentHex(dir, skipDirName = null) {
   let total = 0;
@@ -426,6 +427,47 @@ function checkBundleBudget(assetsDir = path.join(projectRoot, 'dist/assets')) {
   return { ok: true, indexKb: idx.kb, indexMaxKb: idx.maxKb, vendorReactKb: react.kb };
 }
 
+function checkCriticalBootHtml(distDir = path.join(projectRoot, 'dist')) {
+  const htmlPath = path.join(distDir, 'index.html');
+  if (!fs.existsSync(htmlPath)) {
+    return { ok: false, message: `Critical boot gate failed: missing ${htmlPath}` };
+  }
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const forbiddenChunks = ['vendor-motion', 'vendor-supabase', 'vendor-charts', 'vendor-pdf', 'jsQR'];
+  for (const chunk of forbiddenChunks) {
+    if (html.includes(chunk)) {
+      return {
+        ok: false,
+        message: `Critical boot gate failed: ${chunk} leaked into dist/index.html eager load or modulepreload.`,
+      };
+    }
+  }
+
+  let swPrecacheKb = 0;
+  const swPath = path.join(distDir, 'sw.js');
+  if (fs.existsSync(swPath)) {
+    const sw = fs.readFileSync(swPath, 'utf8');
+    const match = sw.match(/precacheAndRoute\(\[([\s\S]*?)\]/);
+    if (match) {
+      const uniqueUrls = [...new Set([...match[1].matchAll(/url:"([^"]+)"/g)].map(m => m[1]))];
+      let totalBytes = 0;
+      for (const rel of uniqueUrls) {
+        const full = path.join(distDir, rel);
+        if (fs.existsSync(full)) totalBytes += fs.statSync(full).size;
+      }
+      swPrecacheKb = Number((totalBytes / 1024).toFixed(1));
+      if (swPrecacheKb > MAX_SW_PRECACHE_RAW_KB) {
+        return {
+          ok: false,
+          swPrecacheKb,
+          message: `SW precache budget exceeded: ${swPrecacheKb}KB > ${MAX_SW_PRECACHE_RAW_KB}KB`,
+        };
+      }
+    }
+  }
+  return { ok: true, swPrecacheKb };
+}
+
 function main() {
   // 1. TypeScript Check
   const tscPath = path.join(projectRoot, 'node_modules/typescript/lib/tsc.js');
@@ -490,6 +532,13 @@ function main() {
     process.exit(1);
   }
 
+  // 6c. Critical Boot HTML & SW Precache Ratchet
+  const bootHtmlRes = checkCriticalBootHtml();
+  if (!bootHtmlRes.ok) {
+    console.error(`[GATE] FAIL: ${bootHtmlRes.message}`);
+    process.exit(1);
+  }
+
   // 7. Secret & Client Bundle Gate
   const secretRes = checkSecrets();
   if (!secretRes.ok) {
@@ -512,7 +561,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log(`[GATE] PASS: TypeScript OK | ESLint OK | Unit OK | Build OK | Passport OK | Secrets OK | RLS OK | CoreHex: ${tokenRes.coreHex}/${MAX_CORE_COMPONENT_HEX} | LabHex: ${tokenRes.labHex}/${MAX_LAB_COMPONENT_HEX} | IndexGz: ${bundleRes.indexKb}/${bundleRes.indexMaxKb}KB | ReactGz: ${bundleRes.vendorReactKb}/${MAX_VENDOR_REACT_GZIP_KB}KB | Diff: ${diffCheck.message} (exit 0)`);
+  console.log(`[GATE] PASS: TypeScript OK | ESLint OK | Unit OK | Build OK | Passport OK | Secrets OK | RLS OK | CoreHex: ${tokenRes.coreHex}/${MAX_CORE_COMPONENT_HEX} | LabHex: ${tokenRes.labHex}/${MAX_LAB_COMPONENT_HEX} | IndexGz: ${bundleRes.indexKb}/${bundleRes.indexMaxKb}KB | ReactGz: ${bundleRes.vendorReactKb}/${MAX_VENDOR_REACT_GZIP_KB}KB | SwPrecache: ${bootHtmlRes.swPrecacheKb}/${MAX_SW_PRECACHE_RAW_KB}KB | Diff: ${diffCheck.message} (exit 0)`);
   process.exit(0);
 }
 
@@ -526,9 +575,11 @@ module.exports = {
   checkSecrets,
   checkSqlRls,
   checkBundleBudget,
+  checkCriticalBootHtml,
   MAX_INDEX_JS_GZIP_KB,
   MAX_INDEX_NO_SUPABASE_GZIP_KB,
   MAX_VENDOR_REACT_GZIP_KB,
+  MAX_SW_PRECACHE_RAW_KB,
   scanTextForSecrets,
   decodeJwtRole,
   checkSqlContent,

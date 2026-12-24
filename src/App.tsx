@@ -456,6 +456,12 @@ export default function App() {
   };
 
   const reducedMotionMode: 'always' | 'user' = isPowerSaveMode ? 'always' : 'user';
+  const prevScreenRef = useRef<AppScreen>(screen);
+  const hasNavigatedRef = useRef(false);
+  if (prevScreenRef.current !== screen) {
+    prevScreenRef.current = screen;
+    hasNavigatedRef.current = true;
+  }
 
   // --- Renderers ---
   return (
@@ -481,7 +487,7 @@ export default function App() {
 
         {/* Main Content */}
         <div className="absolute inset-0 overflow-y-auto px-6 pt-[calc(64px+env(safe-area-inset-top))] pb-[calc(128px+env(safe-area-inset-bottom))] scrollbar-hide overscroll-y-none">
-          <div key={screen} className="wt-screen-enter">
+          <div key={screen} className={hasNavigatedRef.current ? 'wt-screen-enter' : undefined}>
             {screen === 'home' ? (
               <HomeScreen
                 viewDate={viewDate}

@@ -15,8 +15,10 @@ const {
   checkSqlContent,
   decodeJwtRole,
   checkBundleBudget,
+  checkCriticalBootHtml,
   MAX_INDEX_JS_GZIP_KB,
   MAX_INDEX_NO_SUPABASE_GZIP_KB,
+  MAX_SW_PRECACHE_RAW_KB,
 } = require('../../scripts/gate.cjs') as {
   checkBackdropCss: (assetsDir?: string) => { ok: boolean; message?: string };
   checkDiff: (rootDir?: string, argvList?: string[]) => { ok: boolean; filesCount: number; lineDiff: number; message: string };
@@ -24,8 +26,10 @@ const {
   checkSqlContent: (sql: string, label: string) => string[];
   decodeJwtRole: (token: string) => string | null;
   checkBundleBudget: (assetsDir?: string) => { ok: boolean; indexKb?: number; indexMaxKb?: number; vendorReactKb?: number; message?: string };
+  checkCriticalBootHtml: (distDir?: string) => { ok: boolean; swPrecacheKb?: number; message?: string };
   MAX_INDEX_JS_GZIP_KB: number;
   MAX_INDEX_NO_SUPABASE_GZIP_KB: number;
+  MAX_SW_PRECACHE_RAW_KB: number;
 };
 const { classOf, extractBlockedIssues } = require('../../scripts/finish.cjs') as {
   classOf: (filePath: string) => string;
@@ -172,6 +176,48 @@ test('gate bundle budget - passes within gzip ceilings and rejects missing or bl
     assert.equal(sdkInlinedRes.indexMaxKb, MAX_INDEX_JS_GZIP_KB);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('gate critical boot html - rejects eager vendor-motion/supabase leaks and bloated SW precache', () => {
+  const tmpDist = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-boot-html-'));
+  try {
+    fs.mkdirSync(path.join(tmpDist, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDist, 'assets', 'app.js'), 'x'.repeat(1024));
+    fs.writeFileSync(
+      path.join(tmpDist, 'index.html'),
+      '<script type="module" src="/assets/index-abc.js"></script><link rel="modulepreload" href="/assets/vendor-react-123.js">'
+    );
+    fs.writeFileSync(
+      path.join(tmpDist, 'sw.js'),
+      'precacheAndRoute([{url:"assets/app.js",revision:null}])'
+    );
+    const passRes = checkCriticalBootHtml(tmpDist);
+    assert.equal(passRes.ok, true);
+    assert.equal(passRes.swPrecacheKb, 1);
+
+    fs.writeFileSync(
+      path.join(tmpDist, 'index.html'),
+      '<link rel="modulepreload" href="/assets/vendor-motion-xyz.js">'
+    );
+    const motionLeak = checkCriticalBootHtml(tmpDist);
+    assert.equal(motionLeak.ok, false);
+    assert.match(motionLeak.message ?? '', /vendor-motion/);
+
+    fs.writeFileSync(
+      path.join(tmpDist, 'index.html'),
+      '<script type="module" src="/assets/index-abc.js"></script>'
+    );
+    fs.writeFileSync(path.join(tmpDist, 'assets', 'huge.js'), Buffer.alloc((MAX_SW_PRECACHE_RAW_KB + 10) * 1024));
+    fs.writeFileSync(
+      path.join(tmpDist, 'sw.js'),
+      'precacheAndRoute([{url:"assets/huge.js",revision:null}])'
+    );
+    const swBloat = checkCriticalBootHtml(tmpDist);
+    assert.equal(swBloat.ok, false);
+    assert.match(swBloat.message ?? '', /SW precache budget exceeded/);
+  } finally {
+    fs.rmSync(tmpDist, { recursive: true, force: true });
   }
 });
 

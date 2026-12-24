@@ -62,7 +62,7 @@ export const DynamicHeroCapsule: React.FC<DynamicHeroCapsuleProps> = ({
               if (mode === 'today') onLogDay(todayKey);
               else onFillDays();
             }}
-            className="flex items-center gap-1.5 h-10 px-4 rounded-full bg-[var(--a)] text-[var(--bg)] font-bold text-xs shrink-0 hover:opacity-90 active:scale-[0.94] transition-[opacity,transform] duration-150"
+            className="flex items-center gap-1.5 h-10 px-4 rounded-full bg-[var(--a)] text-[var(--a-ink)] font-bold text-xs shrink-0 hover:opacity-90 active:scale-[0.94] transition-[opacity,transform] duration-150"
           >
             {mode === 'today' ? <Plus size={14} strokeWidth={2.5} /> : <CalendarPlus size={14} strokeWidth={2} />}
             <span className="whitespace-nowrap">{mode === 'today' ? t('Log today') : t('Fill 1st to Today')}</span>

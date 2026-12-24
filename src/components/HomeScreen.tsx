@@ -148,7 +148,7 @@ export const HomeScreen = ({
               <span className="text-[var(--t3)] tabular-nums transition-colors duration-500">
                 {t('Goal:')} {settings.privacyMode ? `${curSym}••••` : `${curSym}${settings.goal}`}
               </span>
-              <span className="text-[var(--a)] font-mono font-bold tabular-nums">{goalPct}%</span>
+              <span className="text-[var(--a-text)] font-mono font-bold tabular-nums">{goalPct}%</span>
             </div>
             <div className="h-1.5 bg-[var(--b)] rounded-full overflow-hidden">
               <div

@@ -34,9 +34,14 @@ export function loadTranslationDict(language: string): Promise<Dict | null> {
 export function useTranslation(language: string) {
   const lazyLang: LazyLang | null = language === 'RUS' || language === 'GR' ? language : null;
   const [, setLoadedVersion] = useState(0);
+  const activeDict = lazyLang ? dictCache[lazyLang] : undefined;
 
   useEffect(() => {
-    if (!lazyLang || dictCache[lazyLang]) return;
+    if (!lazyLang || activeDict) return;
+    if (dictCache[lazyLang]) {
+      setLoadedVersion((v) => v + 1);
+      return;
+    }
     let active = true;
     void loadTranslationDict(lazyLang)
       .then(() => {
@@ -46,9 +51,7 @@ export function useTranslation(language: string) {
     return () => {
       active = false;
     };
-  }, [lazyLang]);
-
-  const activeDict = lazyLang ? dictCache[lazyLang] : undefined;
+  }, [lazyLang, activeDict]);
 
   return useMemo(() => {
     if (!activeDict) {

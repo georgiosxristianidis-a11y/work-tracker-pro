@@ -216,6 +216,12 @@ test('gate critical boot html - rejects eager vendor-motion/supabase leaks and b
     const swBloat = checkCriticalBootHtml(tmpDist);
     assert.equal(swBloat.ok, false);
     assert.match(swBloat.message ?? '', /SW precache budget exceeded/);
+
+    fs.writeFileSync(path.join(tmpDist, 'sw.js'), '/* malformed sw */');
+    assert.equal(checkCriticalBootHtml(tmpDist).ok, false);
+
+    fs.unlinkSync(path.join(tmpDist, 'sw.js'));
+    assert.equal(checkCriticalBootHtml(tmpDist).ok, false);
   } finally {
     fs.rmSync(tmpDist, { recursive: true, force: true });
   }

@@ -166,6 +166,7 @@ export default function App() {
   }, [isPowerSaveMode]);
 
   useEffect(() => {
+    if (!isAuthReady) return;
     const theme = settings.theme || 'dark';
     if (document.documentElement.className !== theme) {
       document.documentElement.className = theme;
@@ -184,15 +185,16 @@ export default function App() {
     } catch {
       // Ignore storage quota / private mode errors
     }
-  }, [settings.theme]);
+  }, [isAuthReady, settings.theme]);
 
   useEffect(() => {
+    if (!isAuthReady) return;
     try {
       localStorage.setItem('wt_lang', settings.language);
     } catch {
       // Ignore storage quota / private mode errors
     }
-  }, [settings.language]);
+  }, [isAuthReady, settings.language]);
 
   useEffect(() => {
     if (!isAuthReady) return;
@@ -630,6 +632,13 @@ export default function App() {
 
         {/* Device Pair & QR Sync Modal */}
         {(openedModals.pair || isPairActive) && (
+        <OfflineFallbackBoundary
+          title={settings.language === 'RUS' ? 'Привязка офлайн' : settings.language === 'GR' ? 'Σύζευξη εκτός σύνδεσης' : 'Device Pairing Offline'}
+          description={settings.language === 'RUS' ? 'Подключитесь к сети один раз, чтобы загрузить модуль QR-привязки.' : 'Connect to the internet once to download the QR pairing module.'}
+          retryText={settings.language === 'RUS' ? 'Повторить' : 'Try Again'}
+          onBack={() => setIsPairModalOpen(false)}
+          backText={settings.language === 'RUS' ? 'Закрыть' : 'Close'}
+        >
         <Suspense fallback={null}>
         <DevicePairingController
           isOpen={isPairModalOpen}
@@ -646,6 +655,7 @@ export default function App() {
           t={t}
         />
         </Suspense>
+        </OfflineFallbackBoundary>
         )}
 
         {/* Toasts */}

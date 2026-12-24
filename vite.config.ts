@@ -85,7 +85,6 @@ export default defineConfig(() => {
             '**/vendor-pdf*.js',
             '**/vendor-charts*.js',
             '**/vendor-supabase*.js',
-            '**/vendor-motion*.js',
             '**/html2canvas*.js',
             '**/jsQR*.js',
             '**/purify.es*.js',
@@ -100,7 +99,7 @@ export default defineConfig(() => {
           runtimeCaching: [
             {
               urlPattern: ({ url }) =>
-                /vendor-(pdf|charts|supabase|motion)|html2canvas|jsQR|purify\.es|FinancialDashboardView|DevicePair|cloud-sync-runner|particle-celebration/.test(
+                /vendor-(pdf|charts|supabase)|html2canvas|jsQR|purify\.es|FinancialDashboardView|DevicePair|cloud-sync-runner|particle-celebration/.test(
                   url.pathname
                 ),
               handler: 'CacheFirst',

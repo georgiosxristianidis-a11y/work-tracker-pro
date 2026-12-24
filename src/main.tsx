@@ -10,17 +10,17 @@ import './index.css';
 // dictionaries in parallel with IndexedDB initialization.
 try {
   const savedTheme = localStorage.getItem('wt_theme');
-  if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'indigo') {
-    if (document.documentElement.className !== savedTheme) {
-      document.documentElement.className = savedTheme;
-    }
-    const themeColors: Record<'light' | 'dark' | 'indigo', string> = {
-      light: '#f4f1ea',
-      dark: '#0a0a0f',
-      indigo: '#0d0f1e',
-    };
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColors[savedTheme]);
+  const initialTheme: 'light' | 'dark' | 'indigo' =
+    savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'indigo' ? savedTheme : 'light';
+  if (document.documentElement.className !== initialTheme) {
+    document.documentElement.className = initialTheme;
   }
+  const themeColors: Record<'light' | 'dark' | 'indigo', string> = {
+    light: '#f4f1ea',
+    dark: '#0a0a0f',
+    indigo: '#0d0f1e',
+  };
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColors[initialTheme]);
   const savedLang = localStorage.getItem('wt_lang');
   if (savedLang === 'RUS' || savedLang === 'GR') {
     void loadTranslationDict(savedLang).catch(() => {});

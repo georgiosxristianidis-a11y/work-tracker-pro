@@ -10,7 +10,7 @@ const MAX_LAB_COMPONENT_HEX = 35; // Isolated quarantine ceiling for experimenta
 const MAX_INDEX_JS_GZIP_KB = 95; // Entry bundle gzip ceiling when Supabase SDK is inlined (~87.8 KB baseline)
 const MAX_INDEX_NO_SUPABASE_GZIP_KB = 28; // Entry bundle gzip ceiling with lazy Supabase/i18n/pairing/WebGL (~24.2 KB baseline)
 const MAX_VENDOR_REACT_GZIP_KB = 68; // React + Zustand vendor chunk gzip ceiling (~62.5 KB baseline)
-const MAX_SW_PRECACHE_RAW_KB = 700; // Core offline SW precache ceiling (~621 KB baseline, down from 1640 KB)
+const MAX_SW_PRECACHE_RAW_KB = 820; // Core offline SW precache ceiling (~755 KB baseline incl. vendor-motion for offline Calendar/Settings, down from 1640 KB)
 
 function countComponentHex(dir, skipDirName = null) {
   let total = 0;
@@ -443,27 +443,28 @@ function checkCriticalBootHtml(distDir = path.join(projectRoot, 'dist')) {
     }
   }
 
-  let swPrecacheKb = 0;
   const swPath = path.join(distDir, 'sw.js');
-  if (fs.existsSync(swPath)) {
-    const sw = fs.readFileSync(swPath, 'utf8');
-    const match = sw.match(/precacheAndRoute\(\[([\s\S]*?)\]/);
-    if (match) {
-      const uniqueUrls = [...new Set([...match[1].matchAll(/url:"([^"]+)"/g)].map(m => m[1]))];
-      let totalBytes = 0;
-      for (const rel of uniqueUrls) {
-        const full = path.join(distDir, rel);
-        if (fs.existsSync(full)) totalBytes += fs.statSync(full).size;
-      }
-      swPrecacheKb = Number((totalBytes / 1024).toFixed(1));
-      if (swPrecacheKb > MAX_SW_PRECACHE_RAW_KB) {
-        return {
-          ok: false,
-          swPrecacheKb,
-          message: `SW precache budget exceeded: ${swPrecacheKb}KB > ${MAX_SW_PRECACHE_RAW_KB}KB`,
-        };
-      }
-    }
+  if (!fs.existsSync(swPath)) {
+    return { ok: false, message: `Critical boot gate failed: missing ${swPath}` };
+  }
+  const sw = fs.readFileSync(swPath, 'utf8');
+  const match = sw.match(/precacheAndRoute\(\[([\s\S]*?)\]/);
+  if (!match) {
+    return { ok: false, message: `Critical boot gate failed: could not parse precacheAndRoute manifest in ${swPath}` };
+  }
+  const uniqueUrls = [...new Set([...match[1].matchAll(/url:"([^"]+)"/g)].map(m => m[1]))];
+  let totalBytes = 0;
+  for (const rel of uniqueUrls) {
+    const full = path.join(distDir, rel);
+    if (fs.existsSync(full)) totalBytes += fs.statSync(full).size;
+  }
+  const swPrecacheKb = Number((totalBytes / 1024).toFixed(1));
+  if (swPrecacheKb > MAX_SW_PRECACHE_RAW_KB) {
+    return {
+      ok: false,
+      swPrecacheKb,
+      message: `SW precache budget exceeded: ${swPrecacheKb}KB > ${MAX_SW_PRECACHE_RAW_KB}KB`,
+    };
   }
   return { ok: true, swPrecacheKb };
 }

@@ -58,7 +58,7 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
               haptic(15);
               setScreen('home');
             }}
-            className="w-8 h-8 -ml-1.5 flex items-center justify-center text-[var(--t1)] hover:bg-[var(--b)] rounded-full transition-all shrink-0"
+            className="w-8 h-8 -ml-1.5 flex items-center justify-center text-[var(--t1)] hover:bg-[var(--b)] rounded-full transition-colors shrink-0"
           >
             <ChevronLeft size={20} strokeWidth={2} />
           </button>
@@ -87,7 +87,7 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
             haptic(10);
             setSettings(s => ({ ...s, privacyMode: !s.privacyMode }));
           }}
-          className="w-9 h-9 flex items-center justify-center rounded-full apple-glass-btn text-[var(--t2)] hover:text-[var(--t1)] transition-all active:scale-92"
+          className="w-9 h-9 flex items-center justify-center rounded-full apple-glass-btn text-[var(--t2)] hover:text-[var(--t1)] transition-[color,transform] active:scale-92"
           aria-label={privacyMode ? (t('Show Earnings') || 'Show Earnings') : (t('Hide Earnings') || 'Hide Earnings')}
           title={privacyMode ? (t('Show Earnings') || 'Show Earnings') : (t('Hide Earnings') || 'Hide Earnings')}
         >
@@ -98,7 +98,7 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
           type="button"
           onClick={() => { haptic(10); setScreen('settings'); }}
           aria-label={lastSynced ? `${t('synced')} ${lastSynced}` : t('online')}
-          className={`h-9 min-w-9 flex items-center justify-center gap-1.5 rounded-full text-xs font-bold text-[var(--t2)] shrink-0 transition-all active:scale-95 ${showSyncText ? 'px-3 apple-glass-pill' : ''}`}
+          className={`h-9 min-w-9 flex items-center justify-center gap-1.5 rounded-full text-xs font-bold text-[var(--t2)] shrink-0 transition-[color,background-color,transform] active:scale-95 ${showSyncText ? 'px-3 apple-glass-pill' : ''}`}
         >
           {strictMode ? (
             <div className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] opacity-70" />

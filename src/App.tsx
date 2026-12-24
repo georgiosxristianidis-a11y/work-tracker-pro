@@ -4,7 +4,6 @@
  */
 
 import { useState, useEffect, useRef, Suspense, useCallback, useMemo } from 'react';
-import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { isSupabaseConfigured, hasAuthRedirectParams } from './lib/supabase';
 import { db, Entry } from './lib/db';
 import { HomeScreen } from './components/HomeScreen';
@@ -33,6 +32,7 @@ const FinancialDashboardView = lazyWithRetry(() => import('./components/financia
 const QuickFillModal = lazyWithRetry(() => import('./components/QuickFillModal').then(m => ({ default: m.QuickFillModal })));
 const EditorModal = lazyWithRetry(() => import('./components/EditorModal').then(m => ({ default: m.EditorModal })));
 const DevicePairModal = lazyWithRetry(() => import('./components/DevicePairModal').then(m => ({ default: m.DevicePairModal })));
+const SecondaryMotionConfig = lazyWithRetry(() => import('./components/SecondaryMotionConfig').then(m => ({ default: m.SecondaryMotionConfig })));
 
 // --- Utilities ---
 const haptic = (pattern: number | number[] = 30, enabled = true) => {
@@ -170,6 +170,10 @@ export default function App() {
 
     init();
   }, [addToast, loadEntries, loadSettings, setIsLoading, storeSaveMany]);
+
+  useEffect(() => {
+    document.documentElement.dataset.powerSave = isPowerSaveMode ? 'true' : 'false';
+  }, [isPowerSaveMode]);
 
   useEffect(() => {
     const theme = settings.theme || 'dark';
@@ -458,9 +462,11 @@ export default function App() {
     setSettings({ ...settings, theme: nextTheme });
   };
 
+  const reducedMotionMode: 'always' | 'user' = isPowerSaveMode ? 'always' : 'user';
+
   // --- Renderers ---
   return (
-    <MotionConfig reducedMotion={isPowerSaveMode ? 'always' : 'user'}>
+    <>
       {screen === 'finance' && settings.enableFinanceLab ? (
         <OfflineFallbackBoundary
           title={settings.language === 'RUS' ? 'Finance Lab офлайн' : 'Finance Lab Offline'}
@@ -469,7 +475,9 @@ export default function App() {
           backText={settings.language === 'RUS' ? 'Назад' : 'Back'}
         >
           <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[var(--bg)]"><div className="w-8 h-8 border-2 border-[var(--t3)] border-t-[var(--a)] rounded-full animate-spin" /></div>}>
-            <FinancialDashboardView onBackToTracker={() => setScreen('settings')} />
+            <SecondaryMotionConfig reducedMotion={reducedMotionMode}>
+              <FinancialDashboardView onBackToTracker={() => setScreen('settings')} />
+            </SecondaryMotionConfig>
           </Suspense>
         </OfflineFallbackBoundary>
       ) : (
@@ -480,38 +488,32 @@ export default function App() {
 
         {/* Main Content */}
         <div className="absolute inset-0 overflow-y-auto px-6 pt-[calc(64px+env(safe-area-inset-top))] pb-[calc(128px+env(safe-area-inset-bottom))] scrollbar-hide overscroll-y-none">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div
-              key={screen}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            >
+          <div key={screen} className="wt-screen-enter">
+            {screen === 'home' ? (
+              <HomeScreen
+                viewDate={viewDate}
+                setViewDate={setViewDate}
+                getMonthName={getMonthName}
+                totalEarned={totalEarned}
+                goalPct={goalPct}
+                totalHours={totalHours}
+                entries={entries}
+                settings={settings}
+                setSettings={setSettings}
+                setScreen={setScreen}
+                calcEarnings={calcEarnings}
+                t={t}
+                curSym={curSym}
+                deleteEntry={deleteEntry}
+                haptic={h}
+                chartData={chartData}
+                smartFillPreview={smartFillPreview}
+                onSmartFill={() => { void smartFillUpToDay(); }}
+                onLogDay={setEditorDate}
+              />
+            ) : (
               <Suspense fallback={<div className="flex h-64 items-center justify-center"><div className="w-6 h-6 border-2 border-[var(--t3)] border-t-[var(--a)] rounded-full animate-spin" /></div>}>
-                {screen === 'home' && (
-                  <HomeScreen
-                    viewDate={viewDate}
-                    setViewDate={setViewDate}
-                    getMonthName={getMonthName}
-                    totalEarned={totalEarned}
-                    goalPct={goalPct}
-                    totalHours={totalHours}
-                    entries={entries}
-                    settings={settings}
-                    setSettings={setSettings}
-                    setScreen={setScreen}
-                    calcEarnings={calcEarnings}
-                    t={t}
-                    curSym={curSym}
-                    deleteEntry={deleteEntry}
-                    haptic={h}
-                    chartData={chartData}
-                    smartFillPreview={smartFillPreview}
-                    onSmartFill={() => { void smartFillUpToDay(); }}
-                    onLogDay={setEditorDate}
-                  />
-                )}
+                <SecondaryMotionConfig reducedMotion={reducedMotionMode}>
                 {screen === 'calendar' && (
                   <CalendarScreen
                     viewDate={viewDate}
@@ -582,9 +584,10 @@ export default function App() {
                   />
                 )}
                 {screen === 'total' && <TotalScreen allEntries={allEntries} viewDate={viewDate} settings={settings} calcEarnings={calcEarnings} curSym={curSym} t={t} />}
+                </SecondaryMotionConfig>
               </Suspense>
-            </motion.div>
-          </AnimatePresence>
+            )}
+          </div>
         </div>
 
         <Navigation t={t} />
@@ -592,6 +595,7 @@ export default function App() {
         {/* Quick Fill Sheet */}
         {(openedModals.qf || isQuickFillOpen) && (
         <Suspense fallback={null}>
+        <SecondaryMotionConfig reducedMotion={reducedMotionMode}>
         <QuickFillModal
           isOpen={isQuickFillOpen}
           setIsOpen={setIsQuickFillOpen}
@@ -610,12 +614,14 @@ export default function App() {
           smartFillPreview={smartFillPreview}
           onSmartFill={smartFillUpToDay}
         />
+        </SecondaryMotionConfig>
         </Suspense>
         )}
 
         {/* Editor Sheet */}
         {(openedModals.ed || isEditorOpen) && (
         <Suspense fallback={null}>
+        <SecondaryMotionConfig reducedMotion={reducedMotionMode}>
         <EditorModal
           settings={settings}
           curSym={curSym}
@@ -625,6 +631,7 @@ export default function App() {
           t={t}
           haptic={h}
         />
+        </SecondaryMotionConfig>
         </Suspense>
         )}
 
@@ -658,6 +665,6 @@ export default function App() {
       </div>
     </div>
       )}
-    </MotionConfig>
+    </>
   );
 }

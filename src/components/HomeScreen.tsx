@@ -1,11 +1,9 @@
 import React from 'react';
-import { motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Clock, Calendar } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { AppSettings } from '../constants';
 import { Entry } from '../lib/db';
 import { formatMoney, shiftMonth } from '../lib/utils';
 import { AnimatedZero } from './AnimatedZero';
-import { AnimatedClock } from './AnimatedClock';
 import { SuccessSparkles } from './SuccessSparkles';
 import { useCelebration } from '../hooks/useCelebration';
 import { RollingNumber } from './RollingNumber';
@@ -88,12 +86,12 @@ export const HomeScreen = ({
         <div className="flex items-center gap-2">
 
           <div className="flex gap-1.5">
-            <motion.button onClick={() => setViewDate(shiftMonth(viewDate, -1))} className="group p-1.5 rounded-xl apple-glass-btn text-[var(--t2)] hover:text-[var(--t1)] hover:shadow-sm active:scale-95 transition-[color,transform,box-shadow] duration-300" aria-label={t('Previous Month')}>
+            <button type="button" onClick={() => setViewDate(shiftMonth(viewDate, -1))} className="group p-1.5 rounded-xl apple-glass-btn text-[var(--t2)] hover:text-[var(--t1)] hover:shadow-sm active:scale-95 transition-[color,transform,box-shadow] duration-300" aria-label={t('Previous Month')}>
               <ChevronLeft size={18} strokeWidth={1.25} className="transition-transform duration-300 group-hover:-translate-x-0.5" />
-            </motion.button>
-            <motion.button onClick={() => setViewDate(shiftMonth(viewDate, 1))} className="group p-1.5 rounded-xl apple-glass-btn text-[var(--t2)] hover:text-[var(--t1)] hover:shadow-sm active:scale-95 transition-[color,transform,box-shadow] duration-300" aria-label={t('Next Month')}>
+            </button>
+            <button type="button" onClick={() => setViewDate(shiftMonth(viewDate, 1))} className="group p-1.5 rounded-xl apple-glass-btn text-[var(--t2)] hover:text-[var(--t1)] hover:shadow-sm active:scale-95 transition-[color,transform,box-shadow] duration-300" aria-label={t('Next Month')}>
               <ChevronRight size={18} strokeWidth={1.25} className="transition-transform duration-300 group-hover:translate-x-0.5" />
-            </motion.button>
+            </button>
           </div>
         </div>
       </div>
@@ -153,11 +151,9 @@ export const HomeScreen = ({
               <span className="text-[var(--a)] font-mono font-bold tabular-nums">{goalPct}%</span>
             </div>
             <div className="h-1.5 bg-[var(--b)] rounded-full overflow-hidden">
-              <motion.div 
-                initial={false}
-                animate={{ width: `${Math.min(100, Math.max(0, goalPct))}%` }}
-                transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                className="h-full bg-[var(--a)] rounded-full"
+              <div
+                className="h-full w-full bg-[var(--a)] rounded-full origin-left transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ transform: `scaleX(${Math.min(100, Math.max(0, goalPct)) / 100})` }}
               />
             </div>
           </div>

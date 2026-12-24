@@ -336,6 +336,44 @@
   animation: wtRocketExhaust 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Boot-path GPU-native micro-animations (zero motion/react on critical path) */
+@keyframes wtScreenEnter {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.wt-screen-enter {
+  animation: wtScreenEnter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes wtToastEnter {
+  from { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.95); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.wt-toast-enter {
+  animation: wtToastEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.wt-rolling-digit {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wt-nav-svg-el {
+  transition: transform 460ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-power-save="true"] .wt-screen-enter,
+[data-power-save="true"] .wt-toast-enter,
+[data-power-save="true"] .wt-rolling-digit,
+[data-power-save="true"] .wt-nav-svg-el {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wt-screen-enter,
+  .wt-toast-enter,
+  .wt-rolling-digit,
+  .wt-nav-svg-el {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 #frame { height: 100dvh; }
 @media (min-width: 640px) { #frame { height: min(100vh, 852px); max-height: 852px; } }
 

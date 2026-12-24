@@ -126,6 +126,7 @@ export default defineConfig(() => {
               !dep.includes('vendor-pdf') &&
               !dep.includes('vendor-charts') &&
               !dep.includes('vendor-supabase') &&
+              !dep.includes('vendor-motion') &&
               !dep.includes('html2canvas') &&
               !dep.includes('DevicePairModal') &&
               !dep.includes('FinancialDashboardView') &&

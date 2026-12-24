@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'motion/react';
 import { Plus, CalendarPlus } from 'lucide-react';
 import type { SmartFillPreview } from '../hooks/useQuickFill';
 
@@ -56,19 +55,18 @@ export const DynamicHeroCapsule: React.FC<DynamicHeroCapsuleProps> = ({
         </div>
 
         {mode !== 'done' && (
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.94 }}
             onClick={() => {
               if (haptic) haptic(12);
               if (mode === 'today') onLogDay(todayKey);
               else onFillDays();
             }}
-            className="flex items-center gap-1.5 h-10 px-4 rounded-full bg-[var(--a)] text-[var(--bg)] font-bold text-xs shrink-0 hover:opacity-90 transition-opacity"
+            className="flex items-center gap-1.5 h-10 px-4 rounded-full bg-[var(--a)] text-[var(--bg)] font-bold text-xs shrink-0 hover:opacity-90 active:scale-[0.94] transition-[opacity,transform] duration-150"
           >
             {mode === 'today' ? <Plus size={14} strokeWidth={2.5} /> : <CalendarPlus size={14} strokeWidth={2} />}
             <span className="whitespace-nowrap">{mode === 'today' ? t('Log today') : t('Fill 1st to Today')}</span>
-          </motion.button>
+          </button>
         )}
       </div>
     </div>

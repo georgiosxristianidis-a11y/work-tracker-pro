@@ -16,14 +16,16 @@ const {
   decodeJwtRole,
   checkBundleBudget,
   MAX_INDEX_JS_GZIP_KB,
+  MAX_INDEX_NO_SUPABASE_GZIP_KB,
 } = require('../../scripts/gate.cjs') as {
   checkBackdropCss: (assetsDir?: string) => { ok: boolean; message?: string };
   checkDiff: (rootDir?: string, argvList?: string[]) => { ok: boolean; filesCount: number; lineDiff: number; message: string };
   scanTextForSecrets: (text: string, label: string, opts?: { checkFallbacks?: boolean }) => string[];
   checkSqlContent: (sql: string, label: string) => string[];
   decodeJwtRole: (token: string) => string | null;
-  checkBundleBudget: (assetsDir?: string) => { ok: boolean; indexKb?: number; vendorReactKb?: number; message?: string };
+  checkBundleBudget: (assetsDir?: string) => { ok: boolean; indexKb?: number; indexMaxKb?: number; vendorReactKb?: number; message?: string };
   MAX_INDEX_JS_GZIP_KB: number;
+  MAX_INDEX_NO_SUPABASE_GZIP_KB: number;
 };
 const { classOf, extractBlockedIssues } = require('../../scripts/finish.cjs') as {
   classOf: (filePath: string) => string;
@@ -148,6 +150,26 @@ test('gate bundle budget - passes within gzip ceilings and rejects missing or bl
     const failRes = checkBundleBudget(tmpDir);
     assert.equal(failRes.ok, false);
     assert.match(failRes.message ?? '', /Bundle gzip budget exceeded/);
+
+    // Wrapper call string 'signInAnonymously' without SDK classes must stay under the 43 KB ceiling
+    const midPayload = crypto.randomBytes((MAX_INDEX_NO_SUPABASE_GZIP_KB + 4) * 1024);
+    fs.writeFileSync(
+      path.join(tmpDir, 'index-test1.js'),
+      Buffer.concat([Buffer.from('client.auth.signInAnonymously();'), midPayload])
+    );
+    const wrapperOnlyRes = checkBundleBudget(tmpDir);
+    assert.equal(wrapperOnlyRes.ok, false);
+    assert.equal(wrapperOnlyRes.indexMaxKb, undefined);
+    assert.match(wrapperOnlyRes.message ?? '', new RegExp(`> ${MAX_INDEX_NO_SUPABASE_GZIP_KB}KB`));
+
+    // Actual inlined Supabase SDK marker allows the 95 KB ceiling
+    fs.writeFileSync(
+      path.join(tmpDir, 'index-test1.js'),
+      Buffer.concat([Buffer.from('class GoTrueClient{}'), midPayload])
+    );
+    const sdkInlinedRes = checkBundleBudget(tmpDir);
+    assert.equal(sdkInlinedRes.ok, true);
+    assert.equal(sdkInlinedRes.indexMaxKb, MAX_INDEX_JS_GZIP_KB);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

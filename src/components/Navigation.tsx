@@ -1,12 +1,12 @@
 import React from 'react';
-import { motion } from 'motion/react';
 import { useAppStore, AppScreen } from '../store/useAppStore';
 
 interface NavigationProps {
   t: (key: string) => string;
+  onPrefetchScreen?: (screen: AppScreen) => void;
 }
 
-export function Navigation({ t }: NavigationProps) {
+export function Navigation({ t, onPrefetchScreen }: NavigationProps) {
   const screen = useAppStore(s => s.screen);
   const setScreen = useAppStore(s => s.setScreen);
   const [navClicks, setNavClicks] = React.useState({ home: 0, calendar: 0, chart: 0, total: 0, settings: 0 });
@@ -22,49 +22,115 @@ export function Navigation({ t }: NavigationProps) {
     }
   }, [screen]);
 
+  const homeAlt = navClicks.home % 2 !== 0;
+  const calAlt = navClicks.calendar % 2 !== 0;
+  const calDotX = (navClicks.calendar % 3) * 5;
+  const calDotY = Math.floor((navClicks.calendar % 6) / 3) * 4;
+  const chartAlt = navClicks.chart % 2 !== 0;
+
   const items = [
     {
       id: 'home' as const,
       label: t('Home'),
       icon: (
-        <motion.svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
-          <motion.path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" initial={false} animate={{ y: navClicks.home % 2 !== 0 ? -1.5 : 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} />
-          <motion.rect width={18} height={14} x={3} y={6} rx={3} initial={false} animate={{ scaleY: navClicks.home % 2 !== 0 ? 0.92 : 1, y: navClicks.home % 2 !== 0 ? 1 : 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} />
-        </motion.svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"
+            className="wt-nav-svg-el"
+            style={{ transform: homeAlt ? 'translateY(-1.5px)' : 'translateY(0)' }}
+          />
+          <rect
+            width={18}
+            height={14}
+            x={3}
+            y={6}
+            rx={3}
+            className="wt-nav-svg-el"
+            style={{ transformOrigin: '12px 13px', transform: homeAlt ? 'translateY(1px) scaleY(0.92)' : 'translateY(0) scaleY(1)' }}
+          />
+        </svg>
       ),
     },
     {
       id: 'calendar' as const,
       label: t('Calendar'),
       icon: (
-        <motion.svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
           <rect width={18} height={18} x={3} y={4} rx={3} />
-          <motion.path d="M16 2v4" initial={false} animate={{ y: navClicks.calendar % 2 !== 0 ? -1.5 : 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} />
-          <motion.path d="M8 2v4" initial={false} animate={{ y: navClicks.calendar % 2 !== 0 ? -1.5 : 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} />
+          <path
+            d="M16 2v4"
+            className="wt-nav-svg-el"
+            style={{ transform: calAlt ? 'translateY(-1.5px)' : 'translateY(0)' }}
+          />
+          <path
+            d="M8 2v4"
+            className="wt-nav-svg-el"
+            style={{ transform: calAlt ? 'translateY(-1.5px)' : 'translateY(0)' }}
+          />
           <path d="M3 10h18" />
-          <motion.circle cx={7} cy={14} r={1.4} fill="currentColor" stroke="none" initial={false} animate={{ cx: 7 + (navClicks.calendar % 3) * 5, cy: 14 + Math.floor((navClicks.calendar % 6) / 3) * 4 }} transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }} />
-        </motion.svg>
+          <circle
+            cx={7}
+            cy={14}
+            r={1.4}
+            fill="currentColor"
+            stroke="none"
+            className="wt-nav-svg-el"
+            style={{ transform: `translate(${calDotX}px, ${calDotY}px)` }}
+          />
+        </svg>
       ),
     },
     {
       id: 'chart' as const,
       label: t('Chart'),
       icon: (
-        <motion.svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
-          <motion.line x1={6} y1={20} x2={6} y2={14} initial={false} animate={{ y2: navClicks.chart % 2 !== 0 ? 8 : 14 }} transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }} />
-          <motion.line x1={12} y1={20} x2={12} y2={6} initial={false} animate={{ y2: navClicks.chart % 2 !== 0 ? 14 : 6 }} transition={{ duration: 0.48, delay: 0.04, ease: [0.16, 1, 0.3, 1] }} />
-          <motion.line x1={18} y1={20} x2={18} y2={12} initial={false} animate={{ y2: navClicks.chart % 2 !== 0 ? 6 : 12 }} transition={{ duration: 0.48, delay: 0.08, ease: [0.16, 1, 0.3, 1] }} />
-        </motion.svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
+          <line
+            x1={6}
+            y1={20}
+            x2={6}
+            y2={14}
+            className="wt-nav-svg-el"
+            style={{ transformOrigin: '6px 20px', transform: chartAlt ? 'scaleY(2)' : 'scaleY(1)' }}
+          />
+          <line
+            x1={12}
+            y1={20}
+            x2={12}
+            y2={6}
+            className="wt-nav-svg-el"
+            style={{ transformOrigin: '12px 20px', transitionDelay: '40ms', transform: chartAlt ? 'scaleY(0.43)' : 'scaleY(1)' }}
+          />
+          <line
+            x1={18}
+            y1={20}
+            x2={18}
+            y2={12}
+            className="wt-nav-svg-el"
+            style={{ transformOrigin: '18px 20px', transitionDelay: '80ms', transform: chartAlt ? 'scaleY(1.75)' : 'scaleY(1)' }}
+          />
+        </svg>
       ),
     },
     {
       id: 'settings' as const,
       label: t('Settings'),
       icon: (
-        <motion.svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" initial={false} animate={{ rotate: navClicks.settings * 90 }} transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}>
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="wt-nav-svg-el"
+          style={{ transform: `rotate(${navClicks.settings * 90}deg)` }}
+        >
           <circle cx={12} cy={12} r={3} />
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-        </motion.svg>
+        </svg>
       ),
     },
   ];
@@ -85,6 +151,8 @@ export function Navigation({ t }: NavigationProps) {
               type="button"
               aria-label={item.label}
               title={item.label}
+              onPointerEnter={() => onPrefetchScreen?.(item.id)}
+              onFocus={() => onPrefetchScreen?.(item.id)}
               onClick={() => {
                 prevScreenRef.current = item.id;
                 setScreen(item.id as AppScreen);

@@ -18,12 +18,16 @@ const listMonths = (from: string, to: string): string[] => {
   return keys;
 };
 
+const EMPTY_MONTHS: string[] = [];
+const EMPTY_CHART: Array<{ month: string; fullMonth: string; earnings: number; goal: number }> = [];
+
 export function useTrends(
   entries: Entry[],
   historyEntries: Entry[],
   settings: AppSettings,
   viewDate: Date,
-  chartPeriod: ChartPeriod
+  chartPeriod: ChartPeriod,
+  computeChart = true
 ) {
   const { rate, overtime, normal } = settings;
   const calcEarnings = useCallback((hours: number) => {
@@ -45,13 +49,15 @@ export function useTrends(
 
   // Months from the earliest entry to the latest of: viewed month, current month, newest entry; feeds "All time" and the custom range pickers.
   const availableMonths = useMemo(() => {
+    if (!computeChart) return EMPTY_MONTHS;
     const entryMonths = historyEntries.map((e) => e.date.slice(0, 7));
     const earliest = entryMonths.reduce((min, m) => (m < min ? m : min), lastMonth);
     const latest = [toMonthKey(new Date()), ...entryMonths].reduce((max, m) => (m > max ? m : max), lastMonth);
     return listMonths(earliest, latest);
-  }, [historyEntries, lastMonth]);
+  }, [computeChart, historyEntries, lastMonth]);
 
   const chartData = useMemo(() => {
+    if (!computeChart) return EMPTY_CHART;
     const monthNames = settings.language === 'RUS' ? MONTH_NAMES_RUS
       : settings.language === 'GR' ? MONTH_NAMES_GR
       : MONTH_NAMES;
@@ -83,7 +89,7 @@ export function useTrends(
     });
 
     return months;
-  }, [historyEntries, viewDate, lastMonth, availableMonths, settings.goal, settings.language, calcEarnings, chartPeriod]);
+  }, [computeChart, historyEntries, viewDate, lastMonth, availableMonths, settings.goal, settings.language, calcEarnings, chartPeriod]);
 
   return {
     calcEarnings,

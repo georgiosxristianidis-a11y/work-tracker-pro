@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { ChevronLeft, Eye, EyeOff } from 'lucide-react';
-import { motion } from 'motion/react';
 import { Logo } from './Logo';
 import { useAppStore } from '../store/useAppStore';
-import { OrbitalIndicator } from './OrbitalIndicator';
+import { lazyWithRetry } from './OfflineFallbackBoundary';
+
+const OrbitalIndicator = lazyWithRetry(() =>
+  import('./OrbitalIndicator').then((m) => ({ default: m.OrbitalIndicator }))
+);
 
 const Clock = () => {
   const [time, setTime] = useState(new Date());
@@ -68,14 +71,12 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
           onClick={() => { haptic(15); setScreen('home'); }}
           className="w-11 h-11 -ml-2 -mr-2 flex items-center justify-center group shrink-0"
         >
-          <motion.div 
+          <div
             aria-hidden="true"
-            whileTap={{ scale: 0.88 }}
-            transition={{ type: "spring", stiffness: 400, damping: 15 }}
-            className="relative w-7 h-7 flex items-center justify-center text-[var(--t1)]"
+            className="relative w-7 h-7 flex items-center justify-center text-[var(--t1)] transition-transform duration-150 ease-out group-active:scale-[0.88]"
           >
             <Logo className="w-full h-full" />
-          </motion.div>
+          </div>
         </button>
         <span className="w-1 h-1 rounded-full bg-[var(--t3)] opacity-40 shrink-0" aria-hidden="true" />
         <Clock />
@@ -103,7 +104,9 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
           {strictMode ? (
             <div className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] opacity-70" />
           ) : syncStatus === 'syncing' ? (
-            <OrbitalIndicator size={12} color="var(--green)" speed={1.8} interactive={false} />
+            <Suspense fallback={<div className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />}>
+              <OrbitalIndicator size={12} color="var(--green)" speed={1.8} interactive={false} />
+            </Suspense>
           ) : syncStatus === 'error' ? (
             <div className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] animate-pulse" />
           ) : !isOnline ? (

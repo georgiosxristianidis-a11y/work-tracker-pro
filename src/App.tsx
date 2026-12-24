@@ -4,26 +4,23 @@
  */
 
 import { useState, useEffect, useRef, Suspense, useCallback, useMemo } from 'react';
-import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { isSupabaseConfigured, hasAuthRedirectParams } from './lib/supabase';
 import { db, Entry } from './lib/db';
 import { HomeScreen } from './components/HomeScreen';
 import { useSupabaseSync } from './hooks/useSupabaseSync';
-import { useAiInsight } from './hooks/useAiInsight';
 import { useTrends, type ChartPeriod } from './hooks/useTrends';
 import { useQuickFill } from './hooks/useQuickFill';
 import { useTranslation } from './hooks/useTranslation';
 import { useToast } from './hooks/useToast';
 import { usePowerSave } from './hooks/usePowerSave';
-import { useAppStore } from './store/useAppStore';
+import { useAppStore, type AppScreen } from './store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Topbar } from './components/Topbar';
 import { Navigation } from './components/Navigation';
 import { useDoubleTap } from './hooks/useDoubleTap';
-import { Toasts, ToastMessage } from './components/Toasts';
-import { useDevicePairing } from './hooks/useDevicePairing';
+import { Toasts } from './components/Toasts';
 import { OfflineFallbackBoundary, lazyWithRetry } from './components/OfflineFallbackBoundary';
-import { MONTH_NAMES, MONTH_NAMES_RUS, MONTH_NAMES_GR, AppSettings } from './constants';
+import { MONTH_NAMES, MONTH_NAMES_RUS, MONTH_NAMES_GR } from './constants';
 
 const AnalyticsScreen = lazyWithRetry(() => import('./components/AnalyticsScreen').then(m => ({ default: m.AnalyticsScreen })));
 const TotalScreen = lazyWithRetry(() => import('./components/TotalScreen').then(m => ({ default: m.TotalScreen })));
@@ -32,7 +29,8 @@ const SettingsScreen = lazyWithRetry(() => import('./components/SettingsScreen')
 const FinancialDashboardView = lazyWithRetry(() => import('./components/financial-dashboard/FinancialDashboardView').then(m => ({ default: m.FinancialDashboardView })));
 const QuickFillModal = lazyWithRetry(() => import('./components/QuickFillModal').then(m => ({ default: m.QuickFillModal })));
 const EditorModal = lazyWithRetry(() => import('./components/EditorModal').then(m => ({ default: m.EditorModal })));
-const DevicePairModal = lazyWithRetry(() => import('./components/DevicePairModal').then(m => ({ default: m.DevicePairModal })));
+const DevicePairingController = lazyWithRetry(() => import('./components/DevicePairingController').then(m => ({ default: m.DevicePairingController })));
+const SecondaryMotionConfig = lazyWithRetry(() => import('./components/SecondaryMotionConfig').then(m => ({ default: m.SecondaryMotionConfig })));
 
 // --- Utilities ---
 const haptic = (pattern: number | number[] = 30, enabled = true) => {
@@ -59,9 +57,9 @@ export default function App() {
     allEntries,
     yearEntries,
     settings, setSettings,
-    isLoading, setIsLoading,
+    setIsLoading,
     setEditorDate,
-    loadSettings, loadEntries,
+    hydrateInitialState, loadEntries,
     saveEntry: storeSaveEntry,
     saveMany: storeSaveMany,
     deleteEntry: storeDeleteEntry,
@@ -77,10 +75,9 @@ export default function App() {
       yearEntries: s.yearEntries,
       settings: s.settings,
       setSettings: s.setSettings,
-      isLoading: s.isLoading,
       setIsLoading: s.setIsLoading,
       setEditorDate: s.setEditorDate,
-      loadSettings: s.loadSettings,
+      hydrateInitialState: s.hydrateInitialState,
       loadEntries: s.loadEntries,
       saveEntry: s.saveEntry,
       saveMany: s.saveMany,
@@ -113,19 +110,13 @@ export default function App() {
       try {
         await db.init();
 
-        // Request persistent storage to prevent iOS Safari / WebKit from
-        // evicting IndexedDB after 7 days of inactivity (ITP policy).
-        // The call is fire-and-forget: a rejection or `false` is harmless —
-        // the app continues in best-effort storage mode.
-        navigator.storage?.persist().catch(() => {});
-
         // Migrate from old version
         const migratedCount = await migrateFromLocalStorage();
         if (migratedCount > 0) {
           addToast(`Migrated ${migratedCount} entries`, 'success');
         }
 
-        await Promise.all([loadSettings(), loadEntries()]);
+        await hydrateInitialState();
         const bootDate = useAppStore.getState().viewDate;
         lastLoadedMonthRef.current = `${bootDate.getFullYear()}-${bootDate.getMonth()}`;
 
@@ -133,7 +124,6 @@ export default function App() {
       } catch (err) {
         console.error('Init failed:', err);
         addToast('Local storage is unavailable. Data will not be saved.', 'error');
-      } finally {
         setIsLoading(false);
       }
     };
@@ -169,9 +159,14 @@ export default function App() {
   };
 
     init();
-  }, [addToast, loadEntries, loadSettings, setIsLoading, storeSaveMany]);
+  }, [addToast, hydrateInitialState, setIsLoading, storeSaveMany]);
 
   useEffect(() => {
+    document.documentElement.dataset.powerSave = isPowerSaveMode ? 'true' : 'false';
+  }, [isPowerSaveMode]);
+
+  useEffect(() => {
+    if (!isAuthReady) return;
     const theme = settings.theme || 'dark';
     if (document.documentElement.className !== theme) {
       document.documentElement.className = theme;
@@ -185,7 +180,21 @@ export default function App() {
     if (metaThemeColor) {
       metaThemeColor.setAttribute('content', themeColors[theme] || '#0a0a0f');
     }
-  }, [settings.theme]);
+    try {
+      localStorage.setItem('wt_theme', theme);
+    } catch {
+      // Ignore storage quota / private mode errors
+    }
+  }, [isAuthReady, settings.theme]);
+
+  useEffect(() => {
+    if (!isAuthReady) return;
+    try {
+      localStorage.setItem('wt_lang', settings.language);
+    } catch {
+      // Ignore storage quota / private mode errors
+    }
+  }, [isAuthReady, settings.language]);
 
   useEffect(() => {
     if (!isAuthReady) return;
@@ -196,25 +205,31 @@ export default function App() {
     }
   }, [viewDate, isAuthReady, loadEntries]);
 
-  // Idle cache warmup: prefetch common tracker modals without parsing heavy QR scanner on boot
-  useEffect(() => {
-    if (!isAuthReady || typeof window === 'undefined') return;
-    const timer = setTimeout(() => {
-      if (navigator.onLine) {
-        import('./components/QuickFillModal').catch(() => {});
-        import('./components/EditorModal').catch(() => {});
-        import('./components/AnalyticsScreen').catch(() => {});
-      }
-    }, 4000);
-    return () => clearTimeout(timer);
-  }, [isAuthReady]);
+  // Intent-based screen prefetch: warms lazy screen chunks on pointer/focus intent
+  // instead of a blind boot timer that competes with Lighthouse/initial hydration.
+  const prefetchedScreensRef = useRef<Set<AppScreen>>(new Set(['home']));
+  const handlePrefetchScreen = useCallback((target: AppScreen) => {
+    if (prefetchedScreensRef.current.has(target) || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+    prefetchedScreensRef.current.add(target);
+    if (target === 'calendar') {
+      void import('./components/CalendarScreen').catch(() => {});
+      void import('./components/EditorModal').catch(() => {});
+    } else if (target === 'chart') {
+      void import('./components/AnalyticsScreen').catch(() => {});
+    } else if (target === 'settings') {
+      void import('./components/SettingsScreen').catch(() => {});
+    } else if (target === 'total') {
+      void import('./components/TotalScreen').catch(() => {});
+    }
+  }, []);
 
   const { calcEarnings, totalEarned, totalHours, goalPct, chartData, availableMonths } = useTrends(
     entries,
     allEntries,
     settings,
     viewDate,
-    chartPeriod
+    chartPeriod,
+    screen === 'chart'
   );
 
   const { syncStatus, syncErrorMsg, lastSynced, syncWithSupabaseAction, restoreFromCloudAction, queueCloudDeletes, clearPendingDeletes, clearCloudData } = useSupabaseSync({
@@ -308,7 +323,11 @@ export default function App() {
     };
   }, [isAuthReady, settings.strictOfflineMode]);
 
-  const { aiInsight, setAiInsight, isAiLoading, generateAiInsight, aiLangOverride, setAiLangOverride } = useAiInsight(settings, addToast);
+  const [hasUrlPairParam] = useState(() =>
+    typeof window !== 'undefined' &&
+    (window.location.hash.includes('pair=') || window.location.search.includes('pair='))
+  );
+  const [isPairModalOpen, setIsPairModalOpen] = useState(false);
 
   const getMonthName = useCallback((date: Date) => {
     const m = date.getMonth();
@@ -389,26 +408,6 @@ export default function App() {
     onClearDeletes: clearPendingDeletes
   });
 
-  const {
-    isPairModalOpen,
-    setIsPairModalOpen,
-    incomingPayload,
-    setIncomingPayload,
-    applyPairing,
-    preparePairingSession,
-    subscribeHostPairing,
-    resolvePairingCode,
-    exportPairingBackup,
-    broadcastPairSuccess
-  } = useDevicePairing({
-    getDeviceId,
-    loadEntries,
-    addToast,
-    haptic: h,
-    strictOfflineMode: settings.strictOfflineMode,
-    t
-  });
-
   const applyTap = useDoubleTap(handleApplyTemplate);
   const clearTap = useDoubleTap(clearMonth);
   const syncTapActual = useDoubleTap(syncWithSupabaseAction);
@@ -443,7 +442,7 @@ export default function App() {
     setIsQuickFillOpen(true);
   }, [h, setIsQuickFillOpen]);
 
-  const isPairActive = isPairModalOpen || incomingPayload !== null;
+  const isPairActive = isPairModalOpen || hasUrlPairParam;
   const handleOpenDevicePair = useCallback(() => setIsPairModalOpen(true), [setIsPairModalOpen]);
 
   useEffect(() => {
@@ -458,9 +457,17 @@ export default function App() {
     setSettings({ ...settings, theme: nextTheme });
   };
 
+  const reducedMotionMode: 'always' | 'user' = isPowerSaveMode ? 'always' : 'user';
+  const prevScreenRef = useRef<AppScreen>(screen);
+  const hasNavigatedRef = useRef(false);
+  if (prevScreenRef.current !== screen) {
+    prevScreenRef.current = screen;
+    hasNavigatedRef.current = true;
+  }
+
   // --- Renderers ---
   return (
-    <MotionConfig reducedMotion={isPowerSaveMode ? 'always' : 'user'}>
+    <>
       {screen === 'finance' && settings.enableFinanceLab ? (
         <OfflineFallbackBoundary
           title={settings.language === 'RUS' ? 'Finance Lab офлайн' : 'Finance Lab Offline'}
@@ -469,7 +476,9 @@ export default function App() {
           backText={settings.language === 'RUS' ? 'Назад' : 'Back'}
         >
           <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[var(--bg)]"><div className="w-8 h-8 border-2 border-[var(--t3)] border-t-[var(--a)] rounded-full animate-spin" /></div>}>
-            <FinancialDashboardView onBackToTracker={() => setScreen('settings')} />
+            <SecondaryMotionConfig reducedMotion={reducedMotionMode}>
+              <FinancialDashboardView onBackToTracker={() => setScreen('settings')} />
+            </SecondaryMotionConfig>
           </Suspense>
         </OfflineFallbackBoundary>
       ) : (
@@ -480,38 +489,31 @@ export default function App() {
 
         {/* Main Content */}
         <div className="absolute inset-0 overflow-y-auto px-6 pt-[calc(64px+env(safe-area-inset-top))] pb-[calc(128px+env(safe-area-inset-bottom))] scrollbar-hide overscroll-y-none">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div
-              key={screen}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            >
+          <div key={screen} className={hasNavigatedRef.current ? 'wt-screen-enter' : undefined}>
+            {screen === 'home' ? (
+              <HomeScreen
+                viewDate={viewDate}
+                setViewDate={setViewDate}
+                getMonthName={getMonthName}
+                totalEarned={totalEarned}
+                goalPct={goalPct}
+                totalHours={totalHours}
+                entries={entries}
+                settings={settings}
+                setSettings={setSettings}
+                setScreen={setScreen}
+                calcEarnings={calcEarnings}
+                t={t}
+                curSym={curSym}
+                deleteEntry={deleteEntry}
+                haptic={h}
+                smartFillPreview={smartFillPreview}
+                onSmartFill={() => { void smartFillUpToDay(); }}
+                onLogDay={setEditorDate}
+              />
+            ) : (
               <Suspense fallback={<div className="flex h-64 items-center justify-center"><div className="w-6 h-6 border-2 border-[var(--t3)] border-t-[var(--a)] rounded-full animate-spin" /></div>}>
-                {screen === 'home' && (
-                  <HomeScreen
-                    viewDate={viewDate}
-                    setViewDate={setViewDate}
-                    getMonthName={getMonthName}
-                    totalEarned={totalEarned}
-                    goalPct={goalPct}
-                    totalHours={totalHours}
-                    entries={entries}
-                    settings={settings}
-                    setSettings={setSettings}
-                    setScreen={setScreen}
-                    calcEarnings={calcEarnings}
-                    t={t}
-                    curSym={curSym}
-                    deleteEntry={deleteEntry}
-                    haptic={h}
-                    chartData={chartData}
-                    smartFillPreview={smartFillPreview}
-                    onSmartFill={() => { void smartFillUpToDay(); }}
-                    onLogDay={setEditorDate}
-                  />
-                )}
+                <SecondaryMotionConfig reducedMotion={reducedMotionMode}>
                 {screen === 'calendar' && (
                   <CalendarScreen
                     viewDate={viewDate}
@@ -541,14 +543,9 @@ export default function App() {
                   >
                     <AnalyticsScreen
                       t={t}
-                      aiLangOverride={aiLangOverride}
-                      setAiLangOverride={setAiLangOverride}
                       settings={settings}
                       haptic={h}
-                      generateAiInsight={generateAiInsight}
-                      isAiLoading={isAiLoading}
-                      aiInsight={aiInsight}
-                      setAiInsight={setAiInsight}
+                      addToast={addToast}
                       goalPct={goalPct}
                       entries={entries}
                       totalHours={totalHours}
@@ -582,16 +579,18 @@ export default function App() {
                   />
                 )}
                 {screen === 'total' && <TotalScreen allEntries={allEntries} viewDate={viewDate} settings={settings} calcEarnings={calcEarnings} curSym={curSym} t={t} />}
+                </SecondaryMotionConfig>
               </Suspense>
-            </motion.div>
-          </AnimatePresence>
+            )}
+          </div>
         </div>
 
-        <Navigation t={t} />
+        <Navigation t={t} onPrefetchScreen={handlePrefetchScreen} />
 
         {/* Quick Fill Sheet */}
         {(openedModals.qf || isQuickFillOpen) && (
         <Suspense fallback={null}>
+        <SecondaryMotionConfig reducedMotion={reducedMotionMode}>
         <QuickFillModal
           isOpen={isQuickFillOpen}
           setIsOpen={setIsQuickFillOpen}
@@ -610,12 +609,14 @@ export default function App() {
           smartFillPreview={smartFillPreview}
           onSmartFill={smartFillUpToDay}
         />
+        </SecondaryMotionConfig>
         </Suspense>
         )}
 
         {/* Editor Sheet */}
         {(openedModals.ed || isEditorOpen) && (
         <Suspense fallback={null}>
+        <SecondaryMotionConfig reducedMotion={reducedMotionMode}>
         <EditorModal
           settings={settings}
           curSym={curSym}
@@ -625,32 +626,36 @@ export default function App() {
           t={t}
           haptic={h}
         />
+        </SecondaryMotionConfig>
         </Suspense>
         )}
 
         {/* Device Pair & QR Sync Modal */}
         {(openedModals.pair || isPairActive) && (
+        <OfflineFallbackBoundary
+          title={settings.language === 'RUS' ? 'Привязка офлайн' : settings.language === 'GR' ? 'Σύζευξη εκτός σύνδεσης' : 'Device Pairing Offline'}
+          description={settings.language === 'RUS' ? 'Подключитесь к сети один раз, чтобы загрузить модуль QR-привязки.' : 'Connect to the internet once to download the QR pairing module.'}
+          retryText={settings.language === 'RUS' ? 'Повторить' : 'Try Again'}
+          onBack={() => setIsPairModalOpen(false)}
+          backText={settings.language === 'RUS' ? 'Закрыть' : 'Close'}
+        >
         <Suspense fallback={null}>
-        <DevicePairModal
-          isOpen={isPairActive}
-          onClose={() => {
-            setIsPairModalOpen(false);
-            setIncomingPayload(null);
-          }}
+        <DevicePairingController
+          isOpen={isPairModalOpen}
+          onRequestOpen={() => setIsPairModalOpen(true)}
+          onClose={() => setIsPairModalOpen(false)}
           theme={settings.theme}
-          incomingPayload={incomingPayload}
           deviceId={deviceId}
+          getDeviceId={getDeviceId}
           localEntriesCount={allEntries.length}
-          onApplyPairing={async (p, m) => { setIsPairModalOpen(true); await applyPairing(p, m); }}
-          onPreparePairing={preparePairingSession}
-          onSubscribeHost={subscribeHostPairing}
-          onResolveCode={resolvePairingCode}
-          onExportBackup={exportPairingBackup}
-          onBroadcastSuccess={broadcastPairSuccess}
+          loadEntries={loadEntries}
           addToast={addToast}
+          haptic={h}
+          strictOfflineMode={settings.strictOfflineMode}
           t={t}
         />
         </Suspense>
+        </OfflineFallbackBoundary>
         )}
 
         {/* Toasts */}
@@ -658,6 +663,6 @@ export default function App() {
       </div>
     </div>
       )}
-    </MotionConfig>
+    </>
   );
 }

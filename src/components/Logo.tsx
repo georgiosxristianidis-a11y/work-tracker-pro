@@ -11,7 +11,7 @@ export const Logo = ({ className = "w-6 h-6" }: { className?: string }) => (
     alt=""
     width={28}
     height={28}
-    decoding="async"
+    decoding="sync"
     className={className}
   />
 );

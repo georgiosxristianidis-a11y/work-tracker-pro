@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { createCelebration, hexToGL } from '../lib/particle-celebration';
 import type { CelebrationHandle } from '../lib/particle-celebration';
 
 /**
  * GPU-accelerated particle morph celebration.
  * Particles assemble from chaos into ✓, then disperse.
- * Respects `prefers-reduced-motion`. Fully disposes WebGL after animation.
+ * Dynamically loads WebGL shaders only when triggered so boot stays lean.
  */
 interface SuccessSparklesProps {
   active: boolean;
@@ -29,41 +28,49 @@ export const SuccessSparkles = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Respect reduced motion preference
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      || document.documentElement.dataset.powerSave === 'true';
     if (reducedMotion) return;
 
-    // Read accent color from current theme
-    const accent = getComputedStyle(canvas).getPropertyValue('--a').trim();
-    const color = hexToGL(accent);
+    let cancelled = false;
 
-    // Size canvas for device pixel ratio
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * dpr;
-    // Detect theme: dark and indigo themes benefit from additive glow; light theme uses normal alpha to prevent washout
-    const rootEl = typeof document !== 'undefined' ? document.documentElement : null;
-    const isDarkTheme = rootEl ? (rootEl.classList.contains('dark') || rootEl.classList.contains('indigo')) : true;
-    const blendMode = isDarkTheme ? 'additive' : 'normal';
+    void import('../lib/particle-celebration')
+      .then(({ createCelebration, hexToGL }) => {
+        if (cancelled || !canvasRef.current) return;
+        const target = canvasRef.current;
+        const accent = getComputedStyle(target).getPropertyValue('--a').trim();
+        const color = hexToGL(accent);
 
-    const celebration = createCelebration(canvas, {
-      glyph,
-      color,
-      count,
-      duration,
-      blendMode,
-    });
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const rect = target.getBoundingClientRect();
+        target.width = rect.width * dpr;
+        const rootEl = typeof document !== 'undefined' ? document.documentElement : null;
+        const isDarkTheme = rootEl ? (rootEl.classList.contains('dark') || rootEl.classList.contains('indigo')) : true;
+        const blendMode = isDarkTheme ? 'additive' : 'normal';
 
-    if (celebration) {
-      handleRef.current = celebration;
-      celebration.start();
-    }
+        const celebration = createCelebration(target, {
+          glyph,
+          color,
+          count,
+          duration,
+          blendMode,
+        });
+
+        if (celebration) {
+          handleRef.current = celebration;
+          celebration.start();
+        }
+      })
+      .catch(() => {});
 
     return () => {
+      cancelled = true;
       handleRef.current?.dispose();
       handleRef.current = null;
     };
   }, [active, count, duration, glyph]);
+
+  if (!active) return null;
 
   return (
     <canvas

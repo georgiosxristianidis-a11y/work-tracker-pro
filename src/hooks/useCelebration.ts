@@ -1,6 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '../store/useAppStore';
-import { CELEBRATION_PRESETS } from '../lib/particle-celebration';
+
+// Kept local so importing useCelebration does not pull the WebGL shader engine
+// (src/lib/particle-celebration.ts) into the critical initial bundle.
+const CELEBRATION_PRESETS = {
+  goalReached: { count: 1200, duration: 1500 },
+  personalBest: { count: 1200, duration: 1500 },
+  milestone: { count: 400, duration: 800 },
+} as const;
 
 export interface CelebrationState {
   active: boolean;

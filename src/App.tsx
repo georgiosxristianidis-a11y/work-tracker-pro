@@ -8,7 +8,6 @@ import { isSupabaseConfigured, hasAuthRedirectParams } from './lib/supabase';
 import { db, Entry } from './lib/db';
 import { HomeScreen } from './components/HomeScreen';
 import { useSupabaseSync } from './hooks/useSupabaseSync';
-import { useAiInsight } from './hooks/useAiInsight';
 import { useTrends, type ChartPeriod } from './hooks/useTrends';
 import { useQuickFill } from './hooks/useQuickFill';
 import { useTranslation } from './hooks/useTranslation';
@@ -19,10 +18,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { Topbar } from './components/Topbar';
 import { Navigation } from './components/Navigation';
 import { useDoubleTap } from './hooks/useDoubleTap';
-import { Toasts, ToastMessage } from './components/Toasts';
-import { useDevicePairing } from './hooks/useDevicePairing';
+import { Toasts } from './components/Toasts';
 import { OfflineFallbackBoundary, lazyWithRetry } from './components/OfflineFallbackBoundary';
-import { MONTH_NAMES, MONTH_NAMES_RUS, MONTH_NAMES_GR, AppSettings } from './constants';
+import { MONTH_NAMES, MONTH_NAMES_RUS, MONTH_NAMES_GR } from './constants';
 
 const AnalyticsScreen = lazyWithRetry(() => import('./components/AnalyticsScreen').then(m => ({ default: m.AnalyticsScreen })));
 const TotalScreen = lazyWithRetry(() => import('./components/TotalScreen').then(m => ({ default: m.TotalScreen })));
@@ -31,7 +29,7 @@ const SettingsScreen = lazyWithRetry(() => import('./components/SettingsScreen')
 const FinancialDashboardView = lazyWithRetry(() => import('./components/financial-dashboard/FinancialDashboardView').then(m => ({ default: m.FinancialDashboardView })));
 const QuickFillModal = lazyWithRetry(() => import('./components/QuickFillModal').then(m => ({ default: m.QuickFillModal })));
 const EditorModal = lazyWithRetry(() => import('./components/EditorModal').then(m => ({ default: m.EditorModal })));
-const DevicePairModal = lazyWithRetry(() => import('./components/DevicePairModal').then(m => ({ default: m.DevicePairModal })));
+const DevicePairingController = lazyWithRetry(() => import('./components/DevicePairingController').then(m => ({ default: m.DevicePairingController })));
 const SecondaryMotionConfig = lazyWithRetry(() => import('./components/SecondaryMotionConfig').then(m => ({ default: m.SecondaryMotionConfig })));
 
 // --- Utilities ---
@@ -312,7 +310,11 @@ export default function App() {
     };
   }, [isAuthReady, settings.strictOfflineMode]);
 
-  const { aiInsight, setAiInsight, isAiLoading, generateAiInsight, aiLangOverride, setAiLangOverride } = useAiInsight(settings, addToast);
+  const [hasUrlPairParam] = useState(() =>
+    typeof window !== 'undefined' &&
+    (window.location.hash.includes('pair=') || window.location.search.includes('pair='))
+  );
+  const [isPairModalOpen, setIsPairModalOpen] = useState(false);
 
   const getMonthName = useCallback((date: Date) => {
     const m = date.getMonth();
@@ -393,26 +395,6 @@ export default function App() {
     onClearDeletes: clearPendingDeletes
   });
 
-  const {
-    isPairModalOpen,
-    setIsPairModalOpen,
-    incomingPayload,
-    setIncomingPayload,
-    applyPairing,
-    preparePairingSession,
-    subscribeHostPairing,
-    resolvePairingCode,
-    exportPairingBackup,
-    broadcastPairSuccess
-  } = useDevicePairing({
-    getDeviceId,
-    loadEntries,
-    addToast,
-    haptic: h,
-    strictOfflineMode: settings.strictOfflineMode,
-    t
-  });
-
   const applyTap = useDoubleTap(handleApplyTemplate);
   const clearTap = useDoubleTap(clearMonth);
   const syncTapActual = useDoubleTap(syncWithSupabaseAction);
@@ -447,7 +429,7 @@ export default function App() {
     setIsQuickFillOpen(true);
   }, [h, setIsQuickFillOpen]);
 
-  const isPairActive = isPairModalOpen || incomingPayload !== null;
+  const isPairActive = isPairModalOpen || hasUrlPairParam;
   const handleOpenDevicePair = useCallback(() => setIsPairModalOpen(true), [setIsPairModalOpen]);
 
   useEffect(() => {
@@ -543,14 +525,9 @@ export default function App() {
                   >
                     <AnalyticsScreen
                       t={t}
-                      aiLangOverride={aiLangOverride}
-                      setAiLangOverride={setAiLangOverride}
                       settings={settings}
                       haptic={h}
-                      generateAiInsight={generateAiInsight}
-                      isAiLoading={isAiLoading}
-                      aiInsight={aiInsight}
-                      setAiInsight={setAiInsight}
+                      addToast={addToast}
                       goalPct={goalPct}
                       entries={entries}
                       totalHours={totalHours}
@@ -638,23 +615,18 @@ export default function App() {
         {/* Device Pair & QR Sync Modal */}
         {(openedModals.pair || isPairActive) && (
         <Suspense fallback={null}>
-        <DevicePairModal
-          isOpen={isPairActive}
-          onClose={() => {
-            setIsPairModalOpen(false);
-            setIncomingPayload(null);
-          }}
+        <DevicePairingController
+          isOpen={isPairModalOpen}
+          onRequestOpen={() => setIsPairModalOpen(true)}
+          onClose={() => setIsPairModalOpen(false)}
           theme={settings.theme}
-          incomingPayload={incomingPayload}
           deviceId={deviceId}
+          getDeviceId={getDeviceId}
           localEntriesCount={allEntries.length}
-          onApplyPairing={async (p, m) => { setIsPairModalOpen(true); await applyPairing(p, m); }}
-          onPreparePairing={preparePairingSession}
-          onSubscribeHost={subscribeHostPairing}
-          onResolveCode={resolvePairingCode}
-          onExportBackup={exportPairingBackup}
-          onBroadcastSuccess={broadcastPairSuccess}
+          loadEntries={loadEntries}
           addToast={addToast}
+          haptic={h}
+          strictOfflineMode={settings.strictOfflineMode}
           t={t}
         />
         </Suspense>

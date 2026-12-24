@@ -246,14 +246,14 @@ export const CalendarScreen = ({
           <div className="flex gap-1.5">
             <motion.button 
               onClick={() => setViewDate(shiftMonth(viewDate, -1))} 
-              className="p-1.5 rounded-full border border-[var(--b)] bg-[var(--bg-1)] text-[var(--t2)] hover:text-[var(--t1)] hover:bg-[var(--b)] active:scale-95 transition-all" 
+              className="p-1.5 rounded-full border border-[var(--b)] bg-[var(--bg-1)] text-[var(--t2)] hover:text-[var(--t1)] hover:bg-[var(--b)] active:scale-95 transition-[color,background-color,transform]" 
               aria-label={t('Previous Month')}
             >
               <ChevronLeft size={18} strokeWidth={1.5} />
             </motion.button>
             <motion.button 
               onClick={() => setViewDate(shiftMonth(viewDate, 1))} 
-              className="p-1.5 rounded-full border border-[var(--b)] bg-[var(--bg-1)] text-[var(--t2)] hover:text-[var(--t1)] hover:bg-[var(--b)] active:scale-95 transition-all" 
+              className="p-1.5 rounded-full border border-[var(--b)] bg-[var(--bg-1)] text-[var(--t2)] hover:text-[var(--t1)] hover:bg-[var(--b)] active:scale-95 transition-[color,background-color,transform]" 
               aria-label={t('Next Month')}
             >
               <ChevronRight size={18} strokeWidth={1.5} />
@@ -374,7 +374,7 @@ export const CalendarScreen = ({
                 haptic([15, 20]);
                 smartFillUpToDay(smartFillTargetDay, defaultEditorHours);
               }}
-              className="flex-1 h-12 px-3.5 rounded-2xl border border-[var(--a-b)] bg-[var(--a-bg)] text-[var(--a)] flex items-center justify-center gap-2.5 hover:opacity-90 active:scale-[0.98] transition-all shadow-sm"
+              className="flex-1 h-12 px-3.5 rounded-2xl border border-[var(--a-b)] bg-[var(--a-bg)] text-[var(--a)] flex items-center justify-center gap-2.5 hover:opacity-90 active:scale-[0.98] transition-[opacity,transform] shadow-sm"
             >
               <Zap size={15} className="shrink-0" strokeWidth={2.2} />
               <span className="flex flex-col items-start min-w-0 leading-tight">
@@ -450,7 +450,7 @@ export const CalendarScreen = ({
                   </button>
                   <button
                     onClick={() => setIsHistoryOpen(false)}
-                    className="p-2 rounded-xl border border-[var(--b)] bg-[var(--bg-1)] text-[var(--t2)] hover:text-[var(--t1)] active:scale-95 transition-all"
+                    className="p-2 rounded-xl border border-[var(--b)] bg-[var(--bg-1)] text-[var(--t2)] hover:text-[var(--t1)] active:scale-95 transition-[color,transform]"
                     aria-label={t('Close')}
                   >
                     <X size={16} strokeWidth={2} />

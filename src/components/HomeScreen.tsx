@@ -88,10 +88,10 @@ export const HomeScreen = ({
         <div className="flex items-center gap-2">
 
           <div className="flex gap-1.5">
-            <motion.button onClick={() => setViewDate(shiftMonth(viewDate, -1))} className="group p-1.5 rounded-xl apple-glass-btn text-[var(--t2)] hover:text-[var(--t1)] hover:shadow-sm active:scale-95 transition-all duration-300" aria-label={t('Previous Month')}>
+            <motion.button onClick={() => setViewDate(shiftMonth(viewDate, -1))} className="group p-1.5 rounded-xl apple-glass-btn text-[var(--t2)] hover:text-[var(--t1)] hover:shadow-sm active:scale-95 transition-[color,transform,box-shadow] duration-300" aria-label={t('Previous Month')}>
               <ChevronLeft size={18} strokeWidth={1.25} className="transition-transform duration-300 group-hover:-translate-x-0.5" />
             </motion.button>
-            <motion.button onClick={() => setViewDate(shiftMonth(viewDate, 1))} className="group p-1.5 rounded-xl apple-glass-btn text-[var(--t2)] hover:text-[var(--t1)] hover:shadow-sm active:scale-95 transition-all duration-300" aria-label={t('Next Month')}>
+            <motion.button onClick={() => setViewDate(shiftMonth(viewDate, 1))} className="group p-1.5 rounded-xl apple-glass-btn text-[var(--t2)] hover:text-[var(--t1)] hover:shadow-sm active:scale-95 transition-[color,transform,box-shadow] duration-300" aria-label={t('Next Month')}>
               <ChevronRight size={18} strokeWidth={1.25} className="transition-transform duration-300 group-hover:translate-x-0.5" />
             </motion.button>
           </div>
@@ -115,7 +115,7 @@ export const HomeScreen = ({
           
           <span className="text-xs font-black uppercase tracking-widest text-[var(--t3)] relative z-10">{t('Monthly Summary')}</span>
           <div className="relative min-h-[104px] flex items-center">
-            <div data-testid="monthly-stats" className={`w-full flex justify-center transition-all duration-500 ${totalHours === 0 ? 'opacity-0 invisible' : 'opacity-100 visible'}`}>
+            <div data-testid="monthly-stats" className={`w-full flex justify-center transition-opacity duration-500 ${totalHours === 0 ? 'opacity-0 invisible' : 'opacity-100 visible'}`}>
               <div
                 onClick={() => { if (haptic) haptic(10); setSettings(s => ({ ...s, privacyMode: !s.privacyMode })); }}
                 className="flex items-baseline gap-2 whitespace-nowrap cursor-pointer select-none"
@@ -147,7 +147,7 @@ export const HomeScreen = ({
           {/* Integrated Goal Progress Bar */}
           <div className="pt-3 border-t border-[var(--b)]/60 space-y-2">
             <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider">
-              <span className="text-[var(--t3)] tabular-nums transition-all duration-500">
+              <span className="text-[var(--t3)] tabular-nums transition-colors duration-500">
                 {t('Goal:')} {settings.privacyMode ? `${curSym}••••` : `${curSym}${settings.goal}`}
               </span>
               <span className="text-[var(--a)] font-mono font-bold tabular-nums">{goalPct}%</span>

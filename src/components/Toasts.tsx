@@ -69,7 +69,7 @@ const ToastItem: React.FC<ToastItemProps> = ({ t, removeToast }) => {
                   setTimeout(() => removeToast(t.id), 400); // give it time to animate then remove toast entirely
                 }
               }}
-              className="px-2.5 py-1 flex items-center gap-1.5 bg-[var(--b)]/70 text-[var(--t1)] rounded-full hover:bg-[var(--b)] active:scale-95 transition-all text-xs font-bold shrink-0"
+              className="px-2.5 py-1 flex items-center gap-1.5 bg-[var(--b)]/70 text-[var(--t1)] rounded-full hover:bg-[var(--b)] active:scale-95 transition-[background-color,transform] text-xs font-bold shrink-0"
             >
               <Undo2 size={12} strokeWidth={2.5} />
               {t.action.label}

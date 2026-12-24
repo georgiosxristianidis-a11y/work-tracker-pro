@@ -81,16 +81,33 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-          globIgnores: ['**/vendor-pdf*.js', '**/html2canvas*.js', '**/FinancialDashboardView*.js'],
+          globIgnores: [
+            '**/vendor-pdf*.js',
+            '**/vendor-charts*.js',
+            '**/vendor-supabase*.js',
+            '**/vendor-motion*.js',
+            '**/html2canvas*.js',
+            '**/jsQR*.js',
+            '**/purify.es*.js',
+            '**/FinancialDashboardView*.js',
+            '**/DevicePairModal*.js',
+            '**/DevicePairingController*.js',
+            '**/cloud-sync-runner*.js',
+            '**/particle-celebration*.js',
+            '**/logo-export.png',
+          ],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, // 6 MB to guarantee heavy charts cache in airplane mode
           runtimeCaching: [
             {
-              urlPattern: ({ url }) => /vendor-(pdf|charts)|html2canvas|FinancialDashboardView/.test(url.pathname),
+              urlPattern: ({ url }) =>
+                /vendor-(pdf|charts|supabase|motion)|html2canvas|jsQR|purify\.es|FinancialDashboardView|DevicePair|cloud-sync-runner|particle-celebration/.test(
+                  url.pathname
+                ),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'heavy-chunks-cache',
                 expiration: {
-                  maxEntries: 10,
+                  maxEntries: 30,
                   maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
                 },
               },
@@ -129,6 +146,8 @@ export default defineConfig(() => {
               !dep.includes('vendor-motion') &&
               !dep.includes('html2canvas') &&
               !dep.includes('DevicePairModal') &&
+              !dep.includes('DevicePairingController') &&
+              !dep.includes('cloud-sync-runner') &&
               !dep.includes('FinancialDashboardView') &&
               !dep.includes('jsQR')
           );

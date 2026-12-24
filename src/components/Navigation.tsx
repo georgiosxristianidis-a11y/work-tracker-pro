@@ -3,9 +3,10 @@ import { useAppStore, AppScreen } from '../store/useAppStore';
 
 interface NavigationProps {
   t: (key: string) => string;
+  onPrefetchScreen?: (screen: AppScreen) => void;
 }
 
-export function Navigation({ t }: NavigationProps) {
+export function Navigation({ t, onPrefetchScreen }: NavigationProps) {
   const screen = useAppStore(s => s.screen);
   const setScreen = useAppStore(s => s.setScreen);
   const [navClicks, setNavClicks] = React.useState({ home: 0, calendar: 0, chart: 0, total: 0, settings: 0 });
@@ -150,6 +151,8 @@ export function Navigation({ t }: NavigationProps) {
               type="button"
               aria-label={item.label}
               title={item.label}
+              onPointerEnter={() => onPrefetchScreen?.(item.id)}
+              onFocus={() => onPrefetchScreen?.(item.id)}
               onClick={() => {
                 prevScreenRef.current = item.id;
                 setScreen(item.id as AppScreen);

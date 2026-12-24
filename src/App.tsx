@@ -13,7 +13,7 @@ import { useQuickFill } from './hooks/useQuickFill';
 import { useTranslation } from './hooks/useTranslation';
 import { useToast } from './hooks/useToast';
 import { usePowerSave } from './hooks/usePowerSave';
-import { useAppStore } from './store/useAppStore';
+import { useAppStore, type AppScreen } from './store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Topbar } from './components/Topbar';
 import { Navigation } from './components/Navigation';
@@ -57,9 +57,9 @@ export default function App() {
     allEntries,
     yearEntries,
     settings, setSettings,
-    isLoading, setIsLoading,
+    setIsLoading,
     setEditorDate,
-    loadSettings, loadEntries,
+    hydrateInitialState, loadEntries,
     saveEntry: storeSaveEntry,
     saveMany: storeSaveMany,
     deleteEntry: storeDeleteEntry,
@@ -75,10 +75,9 @@ export default function App() {
       yearEntries: s.yearEntries,
       settings: s.settings,
       setSettings: s.setSettings,
-      isLoading: s.isLoading,
       setIsLoading: s.setIsLoading,
       setEditorDate: s.setEditorDate,
-      loadSettings: s.loadSettings,
+      hydrateInitialState: s.hydrateInitialState,
       loadEntries: s.loadEntries,
       saveEntry: s.saveEntry,
       saveMany: s.saveMany,
@@ -111,19 +110,13 @@ export default function App() {
       try {
         await db.init();
 
-        // Request persistent storage to prevent iOS Safari / WebKit from
-        // evicting IndexedDB after 7 days of inactivity (ITP policy).
-        // The call is fire-and-forget: a rejection or `false` is harmless —
-        // the app continues in best-effort storage mode.
-        navigator.storage?.persist().catch(() => {});
-
         // Migrate from old version
         const migratedCount = await migrateFromLocalStorage();
         if (migratedCount > 0) {
           addToast(`Migrated ${migratedCount} entries`, 'success');
         }
 
-        await Promise.all([loadSettings(), loadEntries()]);
+        await hydrateInitialState();
         const bootDate = useAppStore.getState().viewDate;
         lastLoadedMonthRef.current = `${bootDate.getFullYear()}-${bootDate.getMonth()}`;
 
@@ -131,7 +124,6 @@ export default function App() {
       } catch (err) {
         console.error('Init failed:', err);
         addToast('Local storage is unavailable. Data will not be saved.', 'error');
-      } finally {
         setIsLoading(false);
       }
     };
@@ -167,7 +159,7 @@ export default function App() {
   };
 
     init();
-  }, [addToast, loadEntries, loadSettings, setIsLoading, storeSaveMany]);
+  }, [addToast, hydrateInitialState, setIsLoading, storeSaveMany]);
 
   useEffect(() => {
     document.documentElement.dataset.powerSave = isPowerSaveMode ? 'true' : 'false';
@@ -187,7 +179,20 @@ export default function App() {
     if (metaThemeColor) {
       metaThemeColor.setAttribute('content', themeColors[theme] || '#0a0a0f');
     }
+    try {
+      localStorage.setItem('wt_theme', theme);
+    } catch {
+      // Ignore storage quota / private mode errors
+    }
   }, [settings.theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('wt_lang', settings.language);
+    } catch {
+      // Ignore storage quota / private mode errors
+    }
+  }, [settings.language]);
 
   useEffect(() => {
     if (!isAuthReady) return;
@@ -198,25 +203,31 @@ export default function App() {
     }
   }, [viewDate, isAuthReady, loadEntries]);
 
-  // Idle cache warmup: prefetch common tracker modals without parsing heavy QR scanner on boot
-  useEffect(() => {
-    if (!isAuthReady || typeof window === 'undefined') return;
-    const timer = setTimeout(() => {
-      if (navigator.onLine) {
-        import('./components/QuickFillModal').catch(() => {});
-        import('./components/EditorModal').catch(() => {});
-        import('./components/AnalyticsScreen').catch(() => {});
-      }
-    }, 4000);
-    return () => clearTimeout(timer);
-  }, [isAuthReady]);
+  // Intent-based screen prefetch: warms lazy screen chunks on pointer/focus intent
+  // instead of a blind boot timer that competes with Lighthouse/initial hydration.
+  const prefetchedScreensRef = useRef<Set<AppScreen>>(new Set(['home']));
+  const handlePrefetchScreen = useCallback((target: AppScreen) => {
+    if (prefetchedScreensRef.current.has(target) || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+    prefetchedScreensRef.current.add(target);
+    if (target === 'calendar') {
+      void import('./components/CalendarScreen').catch(() => {});
+      void import('./components/EditorModal').catch(() => {});
+    } else if (target === 'chart') {
+      void import('./components/AnalyticsScreen').catch(() => {});
+    } else if (target === 'settings') {
+      void import('./components/SettingsScreen').catch(() => {});
+    } else if (target === 'total') {
+      void import('./components/TotalScreen').catch(() => {});
+    }
+  }, []);
 
   const { calcEarnings, totalEarned, totalHours, goalPct, chartData, availableMonths } = useTrends(
     entries,
     allEntries,
     settings,
     viewDate,
-    chartPeriod
+    chartPeriod,
+    screen === 'chart'
   );
 
   const { syncStatus, syncErrorMsg, lastSynced, syncWithSupabaseAction, restoreFromCloudAction, queueCloudDeletes, clearPendingDeletes, clearCloudData } = useSupabaseSync({
@@ -488,7 +499,6 @@ export default function App() {
                 curSym={curSym}
                 deleteEntry={deleteEntry}
                 haptic={h}
-                chartData={chartData}
                 smartFillPreview={smartFillPreview}
                 onSmartFill={() => { void smartFillUpToDay(); }}
                 onLogDay={setEditorDate}
@@ -567,7 +577,7 @@ export default function App() {
           </div>
         </div>
 
-        <Navigation t={t} />
+        <Navigation t={t} onPrefetchScreen={handlePrefetchScreen} />
 
         {/* Quick Fill Sheet */}
         {(openedModals.qf || isQuickFillOpen) && (

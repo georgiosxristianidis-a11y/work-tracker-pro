@@ -8,7 +8,6 @@ import { SuccessSparkles } from './SuccessSparkles';
 import { useCelebration } from '../hooks/useCelebration';
 import { RollingNumber } from './RollingNumber';
 import { DynamicHeroCapsule } from './DynamicHeroCapsule';
-import type { ChartDataItem } from './AnalyticsChart';
 import type { SmartFillPreview } from '../hooks/useQuickFill';
 
 interface HomeScreenProps {
@@ -27,7 +26,6 @@ interface HomeScreenProps {
   curSym: string;
   deleteEntry?: (date: string) => Promise<void>;
   haptic?: (pattern: number | number[]) => void;
-  chartData?: ChartDataItem[];
   smartFillPreview: SmartFillPreview;
   onSmartFill: () => void;
   onLogDay: (date: string) => void;
@@ -49,7 +47,6 @@ export const HomeScreen = ({
   curSym,
   deleteEntry,
   haptic,
-  chartData,
   smartFillPreview,
   onSmartFill,
   onLogDay
@@ -108,8 +105,11 @@ export const HomeScreen = ({
 
       <div className="px-1">
         <div className="p-5 rounded-card apple-glass-panel flex flex-col gap-3 relative overflow-hidden">
-          {/* Subtle accent gradient for premium feel without breaking the solid style */}
-          <div className="absolute top-0 right-0 w-32 h-32 bg-[var(--a)]/5 rounded-full blur-3xl pointer-events-none" />
+          {/* Subtle accent gradient for premium feel without GPU blur-3xl filter cost */}
+          <div
+            className="absolute top-0 right-0 w-36 h-36 rounded-full pointer-events-none"
+            style={{ background: 'radial-gradient(circle at top right, color-mix(in srgb, var(--a) 9%, transparent) 0%, transparent 70%)' }}
+          />
           
           <span className="text-xs font-black uppercase tracking-widest text-[var(--t3)] relative z-10">{t('Monthly Summary')}</span>
           <div className="relative min-h-[104px] flex items-center">

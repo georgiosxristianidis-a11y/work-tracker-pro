@@ -64,7 +64,7 @@ export const TotalScreen = ({
         <div className="flex flex-wrap gap-2 pb-2">
           <button
             onClick={() => setSelectedYear('all')}
-            className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-all ${
+            className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-colors ${
               selectedYear === 'all' 
               ? 'bg-[var(--t1)] text-[var(--bg)] shadow-md' 
               : 'bg-[var(--bg-1)] border border-[var(--b)] text-[var(--t3)] hover:text-[var(--t2)]'
@@ -76,7 +76,7 @@ export const TotalScreen = ({
             <button
               key={y}
               onClick={() => setSelectedYear(y)}
-              className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-all ${
+              className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-colors ${
                 selectedYear === y 
                 ? 'bg-[var(--t1)] text-[var(--bg)] shadow-md' 
                 : 'bg-[var(--bg-1)] border border-[var(--b)] text-[var(--t3)] hover:text-[var(--t2)]'
@@ -100,7 +100,7 @@ export const TotalScreen = ({
                 setCustomYear('');
                 e.target.value = '';
               }}
-              className={`w-[70px] px-3 py-2 rounded-full text-xs font-bold transition-all text-center outline-none ${
+              className={`w-[70px] px-3 py-2 rounded-full text-xs font-bold transition-colors text-center outline-none ${
                 !availableYears.includes(selectedYear) && selectedYear !== 'all'
                 ? 'bg-[var(--t1)] text-[var(--bg)] shadow-md placeholder:text-[var(--bg)]/50' 
                 : 'bg-[var(--bg-1)] border border-[var(--b)] text-[var(--t1)] placeholder:text-[var(--t3)] hover:border-[var(--t3)]'
@@ -123,7 +123,7 @@ export const TotalScreen = ({
                 ? `${t('Projected in')} ${selectedYear}` 
                 : `${t('Total Earned in')} ${selectedYear}`}
           </span>
-          <div className={`text-4xl md:text-5xl font-light text-[var(--t1)] pb-2 flex items-baseline justify-center gap-2.5 transition-all duration-500 ${settings.privacyMode ? 'blur-xl opacity-20 select-none pointer-events-none' : ''}`}>
+          <div className={`text-4xl md:text-5xl font-light text-[var(--t1)] pb-2 flex items-baseline justify-center gap-2.5 transition-[filter,opacity] duration-500 ${settings.privacyMode ? 'blur-xl opacity-20 select-none pointer-events-none' : ''}`}>
             <span className="text-xl text-[var(--t3)]">{curSym}</span>
             <CountingNumber value={yearTotal} decimals={2} />
           </div>
@@ -174,8 +174,8 @@ export const TotalScreen = ({
                 hidden: { opacity: 0, y: 20 },
                 visible: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } }
               }}
-              className={`flex items-center gap-4 p-5 rounded-3xl border ${cardBg} ${cardBorder} transition-all relative overflow-hidden`}
-              style={{ willChange: "transform, opacity", contentVisibility: "auto" }}
+              className={`flex items-center gap-4 p-5 rounded-3xl border ${cardBg} ${cardBorder} transition-colors relative overflow-hidden`}
+              style={{ contentVisibility: "auto" }}
             >
               <div className={`w-12 h-12 rounded-2xl flex flex-col items-center justify-center border relative z-10 ${isYear ? 'bg-[var(--b)]/30 border-transparent text-[var(--t2)]' : 'bg-[var(--a-bg)] border-[var(--a-b)] text-[var(--a)]'}`}>
                 <span className={`text-xs font-black uppercase leading-none ${isYear ? 'text-xs' : ''}`}>{title}</span>
@@ -186,7 +186,7 @@ export const TotalScreen = ({
                 <div className="text-xs text-[var(--t3)] font-medium">{isYear ? t('Year total') : getMonthName(new Date(parseInt(keyStr.split('-')[0]), parseInt(keyStr.split('-')[1]) - 1))}</div>
               </div>
               <div className="flex flex-col items-end relative z-10">
-                <div className={`text-lg font-black transition-all duration-500 ${isGoalReached ? 'text-[var(--a)]' : 'text-[var(--t1)]'} ${settings.privacyMode ? 'blur-md opacity-25 select-none pointer-events-none' : ''}`}>
+                <div className={`text-lg font-black transition-[filter,opacity] duration-500 ${isGoalReached ? 'text-[var(--a)]' : 'text-[var(--t1)]'} ${settings.privacyMode ? 'blur-md opacity-25 select-none pointer-events-none' : ''}`}>
                   {curSym}{formatMoney(gEarned, 0)}
                 </div>
                 {isGoalReached && (

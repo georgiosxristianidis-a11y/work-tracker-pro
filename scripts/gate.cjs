@@ -7,8 +7,8 @@ const projectRoot = path.resolve(__dirname, '..');
 const HEX_EXEMPT_FILES = new Set(['Logo.tsx', 'BrandedQRCode.tsx']); // Brand mark & QR scan contrast require fixed colors
 const MAX_CORE_COMPONENT_HEX = 0; // Zero hardcoded #hex allowed in core Work Tracker Pro UI
 const MAX_LAB_COMPONENT_HEX = 35; // Isolated quarantine ceiling for experimental financial-dashboard/
-const MAX_INDEX_JS_GZIP_KB = 95; // Entry bundle gzip ceiling with Supabase (~87.8 KB baseline)
-const MAX_INDEX_NO_SUPABASE_GZIP_KB = 43; // Entry bundle gzip ceiling in CI without .env (~36.0 KB baseline)
+const MAX_INDEX_JS_GZIP_KB = 95; // Entry bundle gzip ceiling when Supabase SDK is inlined (~87.8 KB baseline)
+const MAX_INDEX_NO_SUPABASE_GZIP_KB = 43; // Entry bundle gzip ceiling with Supabase SDK lazy-loaded (~41.3 KB baseline)
 const MAX_VENDOR_REACT_GZIP_KB = 68; // React + Zustand vendor chunk gzip ceiling (~62.4 KB baseline)
 
 function countComponentHex(dir, skipDirName = null) {
@@ -418,7 +418,8 @@ function checkBundleBudget(assetsDir = path.join(projectRoot, 'dist/assets')) {
     const kb = Number((zlib.gzipSync(raw).length / 1024).toFixed(1));
     return kb <= maxKb ? { ok: true, kb, maxKb } : { ok: false, kb, maxKb, message: `Bundle gzip budget exceeded for ${file}: ${kb}KB > ${maxKb}KB` };
   };
-  const idx = measureChunk('index', raw => raw.includes('signInAnonymously') ? MAX_INDEX_JS_GZIP_KB : MAX_INDEX_NO_SUPABASE_GZIP_KB);
+  const hasSupabaseSdk = (raw) => raw.includes('GoTrueClient') || raw.includes('RealtimeClient');
+  const idx = measureChunk('index', raw => hasSupabaseSdk(raw) ? MAX_INDEX_JS_GZIP_KB : MAX_INDEX_NO_SUPABASE_GZIP_KB);
   if (!idx.ok) return idx;
   const react = measureChunk('vendor-react', () => MAX_VENDOR_REACT_GZIP_KB);
   if (!react.ok) return react;
@@ -526,6 +527,7 @@ module.exports = {
   checkSqlRls,
   checkBundleBudget,
   MAX_INDEX_JS_GZIP_KB,
+  MAX_INDEX_NO_SUPABASE_GZIP_KB,
   MAX_VENDOR_REACT_GZIP_KB,
   scanTextForSecrets,
   decodeJwtRole,

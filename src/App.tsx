@@ -5,10 +5,9 @@
 
 import { useState, useEffect, useRef, Suspense, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
-import { supabase } from './lib/supabase';
+import { isSupabaseConfigured, hasAuthRedirectParams } from './lib/supabase';
 import { db, Entry } from './lib/db';
 import { HomeScreen } from './components/HomeScreen';
-import { SplashScreen } from './components/SplashScreen';
 import { useSupabaseSync } from './hooks/useSupabaseSync';
 import { useAiInsight } from './hooks/useAiInsight';
 import { useTrends, type ChartPeriod } from './hooks/useTrends';
@@ -247,7 +246,7 @@ export default function App() {
 
   // Auto-sync polling interval
   useEffect(() => {
-    if (settings.strictOfflineMode || !supabase) return;
+    if (settings.strictOfflineMode || !isSupabaseConfigured) return;
 
     // 5 mins normally, 30 mins in power save mode
     const intervalMs = isPowerSaveMode ? 30 * 60 * 1000 : 5 * 60 * 1000;
@@ -268,7 +267,7 @@ export default function App() {
   }, [syncWithSupabaseAction]);
 
   useEffect(() => {
-    if (!isAuthReady || settings.strictOfflineMode || !supabase) return;
+    if (!isAuthReady || settings.strictOfflineMode || !isSupabaseConfigured) return;
 
     const runSyncNow = () => {
       if (bgSyncTimer.current) {
@@ -281,10 +280,29 @@ export default function App() {
       if (document.visibilityState === 'visible' || bgSyncTimer.current) runSyncNow();
     };
 
-    runSyncNow();
+    let idleHandle: number | null = null;
+    let bootTimer: ReturnType<typeof setTimeout> | null = null;
+    if (typeof window !== 'undefined' && hasAuthRedirectParams(window.location.search, window.location.hash)) {
+      runSyncNow();
+    } else if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      idleHandle = window.requestIdleCallback(() => {
+        idleHandle = null;
+        runSyncNow();
+      }, { timeout: 2000 });
+    } else {
+      bootTimer = setTimeout(() => {
+        bootTimer = null;
+        runSyncNow();
+      }, 1500);
+    }
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('online', runSyncNow);
     return () => {
+      if (idleHandle !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleHandle);
+      }
+      if (bootTimer !== null) clearTimeout(bootTimer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('online', runSyncNow);
     };
@@ -456,9 +474,6 @@ export default function App() {
         </OfflineFallbackBoundary>
       ) : (
         <div className="flex items-start sm:items-center justify-center min-h-screen bg-[#111] font-['Epilogue_Variable']">
-          <AnimatePresence>
-            {false && <SplashScreen />}
-          </AnimatePresence>
 
         <div id="frame" className="relative w-full sm:max-w-[393px] h-[100dvh] sm:h-[min(100vh,852px)] bg-[var(--bg)] overflow-hidden flex flex-col shadow-2xl sm:rounded-[52px] sm:border-[11px] sm:border-[#1c1c1e]">
         <Topbar haptic={h} syncStatus={syncStatus} lastSynced={lastSynced ?? settings.lastSync} strictMode={settings.strictOfflineMode} t={t} />
@@ -472,7 +487,6 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              style={{ willChange: "transform, opacity" }}
             >
               <Suspense fallback={<div className="flex h-64 items-center justify-center"><div className="w-6 h-6 border-2 border-[var(--t3)] border-t-[var(--a)] rounded-full animate-spin" /></div>}>
                 {screen === 'home' && (

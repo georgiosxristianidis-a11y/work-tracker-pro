@@ -101,7 +101,7 @@ export function Navigation({ t }: NavigationProps) {
                 />
               )}
               <div
-                className={`relative z-10 transition-all duration-300 ${
+                className={`relative z-10 transition-[color,opacity,transform] duration-300 ${
                   isActive
                     ? 'text-[var(--t1)] scale-[1.08]'
                     : 'text-[var(--t3)] opacity-60 hover:opacity-90 hover:text-[var(--t2)]'

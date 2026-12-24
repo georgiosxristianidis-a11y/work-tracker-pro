@@ -184,7 +184,9 @@
   left: -14px;
   pointer-events: none;
   opacity: 0;
-  will-change: width, opacity;
+}
+.wt-opal-btn.is-active-hold .wt-opal-fill {
+  will-change: opacity;
 }
 .wt-opal-halo {
   position: absolute;
@@ -309,12 +311,13 @@
 }
 .wt-rocket-float.is-paused {
   animation-play-state: paused;
+  will-change: auto;
 }
 .wt-rocket-launch {
-  will-change: transform, opacity;
   transform: translate3d(0, 0, 0);
 }
 .wt-rocket-launch.is-catapult {
+  will-change: transform, opacity;
   animation: wtRocketCatapult 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .wt-rocket-track {
@@ -323,10 +326,10 @@
 }
 .wt-rocket-label {
   display: inline-block;
-  will-change: transform, opacity;
   transform: translate3d(0, 0, 0);
 }
 .wt-rocket-label.is-f1-surge {
+  will-change: transform, opacity;
   animation: wtRocketF1Text 860ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .wt-rocket-exhaust.is-launching {

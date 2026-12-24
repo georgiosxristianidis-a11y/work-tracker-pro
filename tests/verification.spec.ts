@@ -16,7 +16,7 @@ test.describe('Live Verification: New Features & Tasks', () => {
     await expect(logoButton).toBeVisible();
 
     // 1.3 Verify Clock is ticking inside Topbar
-    const clock = logoButton.locator('span.text-micro');
+    const clock = logoButton.locator('..').locator('span.text-micro');
     await expect(clock).toBeVisible();
     await expect(clock).toHaveText(/\d{2}:\d{2}/);
 

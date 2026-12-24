@@ -125,6 +125,7 @@ export default defineConfig(() => {
             (dep) =>
               !dep.includes('vendor-pdf') &&
               !dep.includes('vendor-charts') &&
+              !dep.includes('vendor-supabase') &&
               !dep.includes('html2canvas') &&
               !dep.includes('DevicePairModal') &&
               !dep.includes('FinancialDashboardView') &&
@@ -140,6 +141,9 @@ export default defineConfig(() => {
             }
             if (id.includes('node_modules/motion')) {
               return 'vendor-motion';
+            }
+            if (id.includes('node_modules/@supabase/')) {
+              return 'vendor-supabase';
             }
             if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-') || id.includes('node_modules/victory')) {
               return 'vendor-charts';

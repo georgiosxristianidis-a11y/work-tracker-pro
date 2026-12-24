@@ -26,7 +26,7 @@ function bufferToBase64(buffer: ArrayBuffer | Uint8Array): string {
   return btoa(binary);
 }
 
-function base64ToBuffer(base64: string): Uint8Array {
+function base64ToBuffer(base64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
@@ -54,7 +54,7 @@ export class OfflineVault {
    * Retrieves or derives an in-memory CryptoKey.
    * Caches the key during active session to eliminate 100,000 PBKDF2 iterations on every save.
    */
-  static async getSessionKey(passphrase?: string, salt?: Uint8Array): Promise<CryptoKey> {
+  static async getSessionKey(passphrase?: string, salt?: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
     if (activeSessionKey && (!passphrase || passphrase === activeSessionPassphrase)) {
       return activeSessionKey;
     }
@@ -80,7 +80,7 @@ export class OfflineVault {
   /**
    * Derives an AES-GCM CryptoKey using PBKDF2 from a passphrase and salt.
    */
-  static async deriveKey(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
+  static async deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
     const encoder = new TextEncoder();
     const keyMaterial = await crypto.subtle.importKey(
       'raw',

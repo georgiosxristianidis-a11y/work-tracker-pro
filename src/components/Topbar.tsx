@@ -21,6 +21,40 @@ const Clock = () => {
   );
 };
 
+// True only while the service worker is installing a new app version.
+function useAppUpdating() {
+  const [isUpdating, setIsUpdating] = useState(false);
+  useEffect(() => {
+    const container = navigator.serviceWorker;
+    if (!container) return;
+    let registration: ServiceWorkerRegistration | null = null;
+    let worker: ServiceWorker | null = null;
+    let disposed = false;
+    const onStateChange = () => {
+      setIsUpdating(worker !== null && worker.state !== 'activated' && worker.state !== 'redundant');
+    };
+    const onUpdateFound = () => {
+      worker?.removeEventListener('statechange', onStateChange);
+      worker = registration?.installing ?? null;
+      worker?.addEventListener('statechange', onStateChange);
+      onStateChange();
+    };
+    // `ready` resolves once a version is already active, so a first install is not reported.
+    void container.ready.then((ready) => {
+      if (disposed) return;
+      registration = ready;
+      ready.addEventListener('updatefound', onUpdateFound);
+      if (ready.installing) onUpdateFound();
+    });
+    return () => {
+      disposed = true;
+      registration?.removeEventListener('updatefound', onUpdateFound);
+      worker?.removeEventListener('statechange', onStateChange);
+    };
+  }, []);
+  return isUpdating;
+}
+
 interface TopbarProps {
   haptic: (amount: number) => void;
   syncStatus: string;
@@ -34,6 +68,7 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
   const setScreen = useAppStore(s => s.setScreen);
   const privacyMode = useAppStore(s => s.settings.privacyMode);
   const setSettings = useAppStore(s => s.setSettings);
+  const isAppUpdating = useAppUpdating();
 
   const [isOnlineState, setIsOnlineState] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
 
@@ -83,6 +118,11 @@ export function Topbar({ haptic, syncStatus, lastSynced, strictMode, t }: Topbar
       </div>
       
       <div className="flex items-center gap-2 shrink-0">
+        {isAppUpdating && (
+          <span role="status" aria-label={t('Updating application...')} title={t('Updating application...')} className="w-6 h-9 flex items-center justify-center">
+            <span aria-hidden="true" className="w-4 h-4 border-2 border-[var(--t3)] border-t-[var(--a)] rounded-full animate-spin" />
+          </span>
+        )}
         <button
           onClick={() => {
             haptic(10);

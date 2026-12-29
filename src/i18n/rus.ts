@@ -239,4 +239,11 @@ export const dictRUS: Record<string, string> = {
   "Linked to Google": "Привязан к Google",
   "This Google account is already linked. Use \"Sign in with Google\" in Settings.": "Этот Google уже привязан. Используйте «Войти через Google» в настройках.",
   "Google sign-in failed": "Ошибка входа через Google",
+  "Fonts": "Шрифты",
+  "Preview": "Образец",
+  "Font pairs": "Готовые пары",
+  "Text": "Текст",
+  "Digits": "Цифры",
+  "Latin only": "Только латиница",
+  "Shift closed: 8.5 hours at 12 € per hour": "Смена закрыта: 8,5 часа, ставка 12 € в час",
 };

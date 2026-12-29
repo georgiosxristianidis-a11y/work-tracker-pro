@@ -185,4 +185,11 @@ export const dictGR: Record<string, string> = {
   "Linked to Google": "Συνδεδεμένο με Google",
   "This Google account is already linked. Use \"Sign in with Google\" in Settings.": "Αυτός ο λογαριασμός Google είναι ήδη συνδεδεμένος. Χρησιμοποιήστε «Είσοδος με Google» στις Ρυθμίσεις.",
   "Google sign-in failed": "Αποτυχία εισόδου με Google",
+  "Fonts": "Γραμματοσειρές",
+  "Preview": "Δείγμα",
+  "Font pairs": "Έτοιμοι συνδυασμοί",
+  "Text": "Κείμενο",
+  "Digits": "Ψηφία",
+  "Latin only": "Μόνο λατινικά",
+  "Shift closed: 8.5 hours at 12 € per hour": "Η βάρδια έκλεισε: 8,5 ώρες, 12 € την ώρα",
 };

@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { loadTranslationDict } from './hooks/useTranslation.ts';
+import { NUM_FONT_STORAGE_KEY, TEXT_FONT_STORAGE_KEY, cssFamily, findNumFont, findTextFont } from './lib/fonts.ts';
 import './index.css';
+import './fonts.css';
 
 // Synchronous, CSP-safe pre-mount hydration of last chosen theme & language hint
 // prevents a post-FCP full-document style recalculation and starts loading RUS/GR
@@ -21,6 +23,14 @@ try {
     indigo: '#0d0f1e',
   };
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColors[initialTheme]);
+  const savedTextFont = localStorage.getItem(TEXT_FONT_STORAGE_KEY);
+  const savedNumFont = localStorage.getItem(NUM_FONT_STORAGE_KEY);
+  if (savedTextFont) {
+    document.documentElement.style.setProperty('--font-text', cssFamily(findTextFont(savedTextFont).family));
+  }
+  if (savedNumFont) {
+    document.documentElement.style.setProperty('--font-num', cssFamily(findNumFont(savedNumFont).family));
+  }
   const savedLang = localStorage.getItem('wt_lang');
   if (savedLang === 'RUS' || savedLang === 'GR') {
     void loadTranslationDict(savedLang).catch(() => {});

@@ -80,7 +80,9 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+          // Only the default Epilogue face is precached; optional fonts from the Fonts
+          // screen load on demand and land in font-cache below.
+          globPatterns: ['**/*.{js,css,html,svg,png}', '**/epilogue-latin-wght-normal*.woff2'],
           globIgnores: [
             '**/vendor-pdf*.js',
             '**/vendor-charts*.js',
@@ -97,6 +99,17 @@ export default defineConfig(() => {
           ],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, // 6 MB to guarantee heavy charts cache in airplane mode
           runtimeCaching: [
+            {
+              urlPattern: ({ url }) => url.pathname.endsWith('.woff2'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'font-cache',
+                expiration: {
+                  maxEntries: 40,
+                  maxAgeSeconds: 60 * 60 * 24 * 365, // 1 year; file names carry content hashes
+                },
+              },
+            },
             {
               urlPattern: ({ url }) =>
                 /vendor-(pdf|charts|supabase)|html2canvas|jsQR|purify\.es|FinancialDashboardView|DevicePair|cloud-sync-runner|particle-celebration/.test(

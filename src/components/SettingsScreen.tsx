@@ -1,9 +1,10 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Eye, EyeOff, Minus, Plus, Palette, Bell, Sliders, Check, RefreshCw, Database, FileText, Download, Upload, ChevronRight, Send, CalendarPlus, Smartphone, Zap, Terminal, CircleCheck, Save, AlignLeft, Table, QrCode, ExternalLink, LayoutDashboard } from 'lucide-react';
+import { Eye, EyeOff, Minus, Plus, Palette, Bell, Sliders, Check, RefreshCw, Database, FileText, Download, Upload, ChevronRight, Send, CalendarPlus, Smartphone, Zap, Terminal, CircleCheck, Save, AlignLeft, Table, QrCode, ExternalLink, LayoutDashboard, Type } from 'lucide-react';
 import { AnimatedTrash } from './AnimatedTrash';
 import { OpalHoldSheet } from './OpalHoldSheet';
+import { FontsScreen } from './FontsScreen';
 import { AppSettings } from '../constants';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useDataExport } from '../hooks/useDataExport';
@@ -88,6 +89,7 @@ export const SettingsScreen = ({
   const [isUpdatingSW, setIsUpdatingSW] = React.useState(false);
 
   const [showWipeSheet, setShowWipeSheet] = React.useState(false);
+  const [showFonts, setShowFonts] = React.useState(false);
   const [account, setAccount] = React.useState<AccountStatus | null>(null);
   const [confirmAccountSwitch, setConfirmAccountSwitch] = React.useState(false);
   React.useEffect(() => {
@@ -159,6 +161,10 @@ export const SettingsScreen = ({
       setIsUpdatingSW(false);
     }
   };
+
+  if (showFonts) {
+    return <FontsScreen t={t} curSym={curSym} haptic={haptic} onBack={() => setShowFonts(false)} />;
+  }
 
   return (
     <div className="space-y-6">
@@ -386,6 +392,15 @@ export const SettingsScreen = ({
                   ))}
                 </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => { setShowFonts(true); haptic(10); }}
+                className="w-full flex items-center justify-between h-14 px-4 rounded-panel apple-glass-btn hover:bg-[var(--b)] transition-all"
+              >
+                <div className="flex items-center gap-3.5"><Type size={16} className="text-[var(--t2)]"/> <span className="text-sm font-black text-[var(--t1)]">{t('Fonts')}</span></div>
+                <ChevronRight size={16} className="text-[var(--t3)]"/>
+              </button>
 
 
               

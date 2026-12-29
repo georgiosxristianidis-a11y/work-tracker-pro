@@ -11,7 +11,8 @@
 }
 
 @theme {
-  --font-sans: "Epilogue Variable", ui-sans-serif, system-ui, sans-serif;
+  /* --font-num faces cover only digits, signs and currency (src/fonts.css), so letters fall through to --font-text. */
+  --font-sans: var(--font-num), var(--font-text), ui-sans-serif, system-ui, sans-serif;
   
   --radius-shell: 1.75rem;
   --radius-card: 1.5rem;
@@ -40,6 +41,12 @@
   --green: #4ade80; --green-bg: rgba(74, 222, 128, 0.12);
   --danger: #e08a82; --danger-bg: rgba(224,138,130,0.13);
   --amber: #fbbf24; --amber-bg: rgba(251,191,36,0.15);
+}
+/* Per-device font choice (src/lib/fonts.ts); main.tsx overrides these on <html> before first paint. */
+:root {
+  --font-text: "Epilogue Variable";
+  --font-num: "Num Epilogue";
+  font-variant-numeric: tabular-nums;
 }
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }

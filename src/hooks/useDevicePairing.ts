@@ -305,7 +305,9 @@ export const useDevicePairing = ({
           claimedCodesRef.current.delete(payload.code!);
           targetOwnerUid = preClaimed;
           await db.setSetting('syncOwnerId', preClaimed);
-        } else if (localAuthUid && payload.code && uuidRe.test(payload.uid)) {
+        } else if (localAuthUid && payload.code && uuidRe.test(payload.uid)
+          // Skip the claim when already under this owner: opening the modal here has replaced the host's code.
+          && payload.uid !== ((await client.from('device_links').select('owner_uid').eq('member_uid', localAuthUid).maybeSingle()).data?.owner_uid ?? localAuthUid)) {
           const { data: claimedOwner, error: claimErr } = await client.rpc('claim_pairing_code', {
             p_code: payload.code
           });

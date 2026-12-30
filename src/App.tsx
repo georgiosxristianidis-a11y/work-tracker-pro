@@ -482,7 +482,7 @@ export default function App() {
           </Suspense>
         </OfflineFallbackBoundary>
       ) : (
-        <div className="flex items-start sm:items-center justify-center min-h-screen bg-[#111] font-['Epilogue_Variable']">
+        <div className="flex items-start sm:items-center justify-center min-h-screen bg-[#111]">
 
         <div id="frame" className="relative w-full sm:max-w-[393px] h-[100dvh] sm:h-[min(100vh,852px)] bg-[var(--bg)] overflow-hidden flex flex-col shadow-2xl sm:rounded-[52px] sm:border-[11px] sm:border-[#1c1c1e]">
         <Topbar haptic={h} syncStatus={syncStatus} lastSynced={lastSynced ?? settings.lastSync} strictMode={settings.strictOfflineMode} t={t} />

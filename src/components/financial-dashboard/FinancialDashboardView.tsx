@@ -43,7 +43,7 @@ export function FinancialDashboardView({ onBackToTracker }: FinancialDashboardVi
   }, [loadFromVault]);
 
   return (
-    <div className={`relative min-h-screen w-full font-['Epilogue_Variable',sans-serif] overflow-x-hidden selection:bg-slate-900 selection:text-white transition-colors duration-300 ${
+    <div className={`relative min-h-screen w-full overflow-x-hidden selection:bg-slate-900 selection:text-white transition-colors duration-300 ${
       isMockupMode 
         ? 'flex items-center justify-center p-3 sm:p-6' 
         : 'flex flex-col items-center justify-start bg-[#F0F3F7] p-3 sm:p-6 lg:p-8'

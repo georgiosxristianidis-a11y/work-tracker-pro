@@ -11,6 +11,7 @@ import {
   findTextFont,
   type FontPair,
   type NumFontId,
+  type ScriptCoverage,
   type TextFontId,
 } from '../lib/fonts';
 
@@ -49,6 +50,16 @@ function storeFontChoice(pair: FontPair): void {
   }
 }
 
+function textPreviewFamily(family: string): string {
+  return `${cssFamily(family)}, ui-sans-serif, system-ui, sans-serif`;
+}
+
+function coverageNote(coverage: ScriptCoverage, t: (key: string) => string): string | undefined {
+  if (coverage === 'latin') return t('Latin only');
+  if (coverage === 'latin-cyrillic') return t('No Greek');
+  return undefined;
+}
+
 function numPreviewFamily(id: NumFontId): string {
   return `${cssFamily(findNumFont(id).family)}, var(--font-text), sans-serif`;
 }
@@ -63,11 +74,17 @@ const FontCard = ({ selected, label, note, onSelect, children }: FontCardProps) 
     {selected && <Check size={14} className="absolute top-2.5 right-2.5 text-[var(--a-text)]" />}
     <div className="h-12 flex items-center text-[var(--t1)]">{children}</div>
     <span className="block mt-2 text-xs font-black text-[var(--t1)] truncate">{label}</span>
-    {note && <span className="block text-micro font-bold text-[var(--t3)] uppercase tracking-wider truncate">{note}</span>}
+    {note && <span className="block text-micro leading-tight font-bold text-[var(--t3)] uppercase tracking-wider">{note}</span>}
   </button>
 );
 
 export const FontsScreen = ({ t, curSym, haptic, onBack }: FontsScreenProps) => {
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  // Opened from a scrolled Settings list: start at the top so the header and preview are visible.
+  React.useLayoutEffect(() => {
+    for (let el = rootRef.current?.parentElement; el; el = el.parentElement) el.scrollTop = 0;
+  }, []);
+
   const [pair, setPair] = React.useState<FontPair>(() => ({
     text: findTextFont(readStoredFont(TEXT_FONT_STORAGE_KEY)).id,
     num: findNumFont(readStoredFont(NUM_FONT_STORAGE_KEY)).id,
@@ -88,7 +105,7 @@ export const FontsScreen = ({ t, curSym, haptic, onBack }: FontsScreenProps) => 
   ];
 
   return (
-    <div className="space-y-6">
+    <div ref={rootRef} className="space-y-6">
       <div className="px-1 mt-6 flex items-center gap-3">
         <button
           type="button"
@@ -135,7 +152,7 @@ export const FontsScreen = ({ t, curSym, haptic, onBack }: FontsScreenProps) => 
               >
                 {selected && <Check size={14} className="absolute top-2.5 right-2.5 text-[var(--a-text)]" />}
                 <div className="flex items-baseline gap-2 text-[var(--t1)]">
-                  <span className="text-2xl font-bold" style={{ fontFamily: cssFamily(textFont.family) }}>Aa</span>
+                  <span className="text-2xl font-bold" style={{ fontFamily: textPreviewFamily(textFont.family) }}>Aa</span>
                   <span className="text-2xl font-bold" style={{ fontFamily: numPreviewFamily(option.num) }}>123</span>
                 </div>
                 <span className="block mt-1.5 text-[11px] font-black text-[var(--t1)] truncate">{textFont.label}</span>
@@ -154,10 +171,10 @@ export const FontsScreen = ({ t, curSym, haptic, onBack }: FontsScreenProps) => 
               key={font.id}
               selected={pair.text === font.id}
               label={font.label}
-              note={font.coversCyrillicGreek ? undefined : t('Latin only')}
+              note={coverageNote(font.coverage, t)}
               onSelect={() => chooseText(font.id)}
             >
-              <span className="text-xl font-bold" style={{ fontFamily: cssFamily(font.family) }}>Aa Бб Γγ</span>
+              <span className="text-xl font-bold" style={{ fontFamily: textPreviewFamily(font.family) }}>Aa Бб Γγ</span>
             </FontCard>
           ))}
         </div>

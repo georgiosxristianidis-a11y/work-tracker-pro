@@ -29,6 +29,8 @@
     "@fontsource-variable/jetbrains-mono": "^6.0.1",
     "@fontsource-variable/literata": "^6.0.2",
     "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource-variable/montserrat": "^6.0.1",
+    "@fontsource-variable/open-sans": "^6.0.1",
     "@fontsource-variable/space-grotesk": "^6.0.1",
     "@supabase/supabase-js": "^2.121.0",
     "jspdf": "^4.2.1",

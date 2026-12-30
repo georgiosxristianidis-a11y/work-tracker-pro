@@ -191,5 +191,6 @@ export const dictGR: Record<string, string> = {
   "Text": "Κείμενο",
   "Digits": "Ψηφία",
   "Latin only": "Μόνο λατινικά",
+  "No Greek": "Χωρίς ελληνικά",
   "Shift closed: 8.5 hours at 12 € per hour": "Η βάρδια έκλεισε: 8,5 ώρες, 12 € την ώρα",
 };

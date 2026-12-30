@@ -245,5 +245,6 @@ export const dictRUS: Record<string, string> = {
   "Text": "Текст",
   "Digits": "Цифры",
   "Latin only": "Только латиница",
+  "No Greek": "Без греческого",
   "Shift closed: 8.5 hours at 12 € per hour": "Смена закрыта: 8,5 часа, ставка 12 € в час",
 };

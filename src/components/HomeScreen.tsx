@@ -107,8 +107,8 @@ export const HomeScreen = ({
         <div className="p-5 rounded-card apple-glass-panel flex flex-col gap-3 relative overflow-hidden">
           {/* Subtle accent gradient for premium feel without GPU blur-3xl filter cost */}
           <div
-            className="absolute top-0 right-0 w-36 h-36 rounded-full pointer-events-none"
-            style={{ background: 'radial-gradient(circle at top right, color-mix(in srgb, var(--a) 9%, transparent) 0%, transparent 70%)' }}
+            className="absolute top-0 right-0 w-36 h-36 pointer-events-none"
+            style={{ background: 'radial-gradient(circle at top right, color-mix(in srgb, var(--a) 24%, transparent) 0%, transparent 70%)' }}
           />
           
           <span className="text-xs font-black uppercase tracking-widest text-[var(--t3)] relative z-10">{t('Monthly Summary')}</span>
